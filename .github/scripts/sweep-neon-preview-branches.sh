@@ -73,13 +73,18 @@ ensure_ttl() {
   local body http_code payload
   body="$(mktemp)"
   payload="$(jq -nc --arg exp "${TTL_EXPIRES_AT}" '{branch: {expires_at: $exp}}')"
-  http_code="$(curl -sS -o "${body}" -w "%{http_code}" \
+  if ! http_code="$(curl -sS -o "${body}" -w "%{http_code}" \
     -X PATCH \
     -H "Authorization: Bearer ${NEON_API_KEY}" \
     -H "Accept: application/json" \
     -H "Content-Type: application/json" \
     -d "${payload}" \
-    "${API}/projects/${NEON_PROJECT_ID}/branches/${id}")"
+    "${API}/projects/${NEON_PROJECT_ID}/branches/${id}")"; then
+    echo "Failed to set expires_at on ${name} (${id}): curl transport error" >&2
+    rm -f "${body}"
+    failed=$((failed + 1))
+    return 0
+  fi
 
   if [[ "${http_code}" == "200" ]]; then
     echo "Set expires_at=${TTL_EXPIRES_AT} on ${name} (${id})"
