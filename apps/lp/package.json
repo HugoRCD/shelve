@@ -17,16 +17,16 @@
   },
   "dependencies": {
     "@shelve/base": "workspace:*",
-    "docus": "^5.15.0",
+    "docus": "^5.15.1",
     "@number-flow/vue": "^0.5.2",
     "@nuxtjs/seo": "^5.3.16",
     "@resvg/resvg-js": "^2.6.2",
     "better-sqlite3": "^12.11.1",
     "nuxt-build-cache": "^0.1.1",
     "nuxt-llms": "^0.3.2",
-    "satori": "^0.63.2",
+    "satori": "^0.64.2",
     "tailwindcss": "^4.3.5",
-    "vue-router": "^5.5.1"
+    "vue-router": "^5.6.0"
   },
   "devDependencies": {
     "@shelve/cli": "workspace:*"
