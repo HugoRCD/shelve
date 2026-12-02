@@ -84,10 +84,13 @@ ensure_ttl() {
   if [[ "${http_code}" == "200" ]]; then
     echo "Set expires_at=${TTL_EXPIRES_AT} on ${name} (${id})"
     ttl_set=$((ttl_set + 1))
+  elif [[ "${http_code}" == "404" ]]; then
+    echo "Neon branch ${name} (${id}) already gone"
   else
     echo "Failed to set expires_at on ${name} (${id}): HTTP ${http_code}" >&2
     cat "${body}" >&2 || true
     echo >&2
+    failed=$((failed + 1))
   fi
   rm -f "${body}"
 }
