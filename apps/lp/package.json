@@ -24,9 +24,9 @@
     "better-sqlite3": "^12.11.1",
     "nuxt-build-cache": "^0.1.1",
     "nuxt-llms": "^0.3.2",
-    "satori": "^0.64.2",
+    "satori": "^0.64.3",
     "tailwindcss": "^4.3.5",
-    "vue-router": "^5.6.0"
+    "vue-router": "^5.6.1"
   },
   "devDependencies": {
     "@shelve/cli": "workspace:*"
