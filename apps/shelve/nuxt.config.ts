@@ -15,8 +15,8 @@ export default defineNuxtConfig({
   ssr: false,
 
   routeRules: {
-    // No page of the app may be shown inside another site's frame.
-    '/**': { headers: { 'Content-Security-Policy': 'frame-ancestors \'none\'', 'X-Frame-Options': 'DENY' } },
+    // No page of the app may be shown inside another site's frame, and browsers must not guess a response's type.
+    '/**': { headers: { 'Content-Security-Policy': 'frame-ancestors \'none\'', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' } },
     // The CLI, docs and old bookmarks link to the page's previous path.
     '/user/tokens': { redirect: { to: '/user/api-keys', statusCode: 301 } },
   },
