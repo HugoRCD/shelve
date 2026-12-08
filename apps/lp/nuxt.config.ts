@@ -5,6 +5,7 @@ export default defineNuxtConfig({
 
   routeRules: {
     '/': { prerender: true },
+    '/schema.json': { prerender: true },
     '/docs': { redirect: { statusCode: 301, to: '/docs/getting-started' } },
     '/docs/core-features': { redirect: { statusCode: 301, to: '/docs/core-features/environments' } },
     '/docs/integrations': { redirect: { statusCode: 301, to: '/docs/integrations/github' } },
