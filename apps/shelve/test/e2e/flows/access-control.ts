@@ -208,6 +208,16 @@ export function registerAccessControlTests(ctx: E2EContext) {
     await expect(intruder(`/api/teams?slug=${otherTeam.slug}`)).rejects.toMatchObject({ statusCode: 403 })
   })
 
+  test('only admins and owners read the audit log', async () => {
+    const auditLogs = `/api/teams/${ctx.teamSlug}/audit-logs`
+    await expect(intruder(auditLogs)).rejects.toMatchObject({ statusCode: 403 })
+
+    const membership = (await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)).members.find(m => m.user.email === intruderEmail)!
+    await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'admin' } })
+    await expect(intruder(auditLogs)).resolves.toMatchObject({ logs: expect.any(Array) })
+    await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'member' } })
+  })
+
   test('an admin of one team cannot change member roles in another team', async () => {
     const before = await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)
     const membership = before.members.find(m => m.user.email === intruderEmail)!

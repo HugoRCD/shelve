@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { TeamRole } from '@types'
+
 definePageMeta({
   middleware: (to, from) => {
     const teamSlug = to.params.teamSlug || from.params.teamSlug || ''
@@ -13,8 +15,10 @@ const router = useRouter()
 const teamSlug = route.params.teamSlug as string
 
 const currentTeam = useTeam()
+const teamRole = useTeamRole()
 
-const items = [
+// Only admins and owners can read the audit log, so members don't get its tab.
+const items = computed(() => [
   {
     label: 'Members',
     icon: 'nucleo:users',
@@ -30,7 +34,7 @@ const items = [
     icon: 'nucleo:list-checkbox',
     value: 'audit-logs'
   },
-]
+].filter(item => item.value !== 'audit-logs' || hasAccess(teamRole.value, TeamRole.ADMIN)))
 
 const activeTab = computed({
   get() {

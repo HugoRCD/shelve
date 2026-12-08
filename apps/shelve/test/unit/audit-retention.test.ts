@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
-import { lt } from 'drizzle-orm'
+import { eq, lt } from 'drizzle-orm'
 import type { H3Event } from 'h3'
 import * as schema from '../../server/db/schema'
 
@@ -81,5 +81,15 @@ describe('audit log retention', () => {
     await logAudit({} as H3Event, { action: 'project.update' })
 
     expect(await remainingActions()).toEqual(['expired', 'project.update'])
+  })
+
+  test('deleting a team keeps its entries until they expire', async () => {
+    const [team] = await db.insert(schema.teams).values({ name: 'Deleted', slug: 'deleted-team' }).returning()
+    await db.insert(schema.auditLogs).values({ teamId: team!.id, actorType: 'user', action: 'variables.read' })
+
+    await db.delete(schema.teams).where(eq(schema.teams.id, team!.id))
+
+    const rows = await db.select({ teamId: schema.auditLogs.teamId, action: schema.auditLogs.action }).from(schema.auditLogs)
+    expect(rows).toEqual([{ teamId: team!.id, action: 'variables.read' }])
   })
 })
