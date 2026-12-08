@@ -15,7 +15,9 @@ const router = useRouter()
 const teamSlug = route.params.teamSlug as string
 
 const currentTeam = useTeam()
-const teamRole = useTeamRole()
+const { user } = useAuth()
+// The team role itself: `useTeamRole()` treats platform admins as owners, but the audit log doesn't.
+const memberRole = computed(() => currentTeam.value?.members.find(member => member.userId === user.value?.id)?.role)
 
 // Only admins and owners can read the audit log, so members don't get its tab.
 const items = computed(() => [
@@ -34,7 +36,7 @@ const items = computed(() => [
     icon: 'nucleo:list-checkbox',
     value: 'audit-logs'
   },
-].filter(item => item.value !== 'audit-logs' || hasAccess(teamRole.value, TeamRole.ADMIN)))
+].filter(item => item.value !== 'audit-logs' || hasAccess(memberRole.value, TeamRole.ADMIN)))
 
 const activeTab = computed({
   get() {
