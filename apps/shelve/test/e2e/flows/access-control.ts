@@ -385,6 +385,14 @@ export function registerAccessControlTests(ctx: E2EContext) {
     expect(res.headers.get('content-security-policy')).toContain('frame-ancestors \'none\'')
   })
 
+  test('browsers are told not to guess the type of pages and API responses', async () => {
+    const page = await fetch(url('/login'))
+    // Signed in, so the API answers 200: error responses already carried the header before.
+    const api = await fetch(url(`/api/teams/${ctx.teamSlug}`), { headers: { Cookie: ctx.sessionCookie } })
+    expect(api.status).toBe(200)
+    for (const res of [page, api]) expect(res.headers.get('x-content-type-options')).toBe('nosniff')
+  })
+
   test('an admin of one team cannot rename environments of another team', async () => {
     const target = environments[0]!
     await expect(intruder(`/api/teams/${intruderTeamSlug}/environments/${target.id}`, {
