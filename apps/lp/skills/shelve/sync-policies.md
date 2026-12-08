@@ -26,10 +26,13 @@ Control **who wins** when local `.env` and Shelve diverge.
 | `sourceOfTruth` | `remote` \| `local` | `shelve sync`: pull vs push |
 | `onPushConflict` | `overwrite` \| `skip` \| `fail` \| `prompt` | When remote value differs from local |
 | `pullMode` | `replace` \| `merge` | `merge` keeps local-only keys |
-| `allowPush` / `allowPull` | `boolean` | Hard block → `PUSH_BLOCKED` / `PULL_BLOCKED` |
+| `allowPush` | `boolean` | `false` → `PUSH_BLOCKED`; also refused by the server when set in the project policy |
+| `allowPull` | `boolean` | `false` → `PULL_BLOCKED` from `pull` and `sync`: no values written to `.env` |
 | `protectedEnvironments` | `string[]` | Sets `allowPush: false` for those envs |
 
 Server project policy **cannot be relaxed** from local config (stricter `allowPush: false` wins).
+
+`allowPull: false` only keeps values out of `.env` files. It doesn't stop reads: `shelve run` (which also writes its encrypted offline cache), `shelve diff --show-values` (changed keys only), the app and the API still return the values. Don't treat it as access control; an API key scoped to specific environments is.
 
 ## Commands
 
@@ -42,4 +45,4 @@ shelve sync --dry-run --env production
 ## Env overrides
 
 - `SHELVE_SYNC_ALLOW_PUSH=0` — disable all pushes
-- `SHELVE_SYNC_ALLOW_PULL=0` — disable all pulls
+- `SHELVE_SYNC_ALLOW_PULL=0` — no `.env` writes from `pull` or `sync`

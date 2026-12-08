@@ -78,7 +78,7 @@
           "description": "Replace the env file on pull, or merge remote keys into the existing file"
         },
         "allowPush": { "type": "boolean", "description": "Allow pushing variables to this environment" },
-        "allowPull": { "type": "boolean", "description": "Allow pulling variables from this environment" },
+        "allowPull": { "type": "boolean", "description": "Allow shelve pull and shelve sync to write this environment's values to the .env file. Doesn't stop shelve run, the app or the API from reading them." },
         "requireConfirmation": { "type": "boolean", "description": "Require confirmation before push or pull writes" }
       },
       "additionalProperties": false

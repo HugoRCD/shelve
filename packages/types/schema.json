@@ -66,7 +66,7 @@
         "onPushConflict": { "type": "string", "enum": ["overwrite", "skip", "fail", "prompt"] },
         "pullMode": { "type": "string", "enum": ["replace", "merge"] },
         "allowPush": { "type": "boolean" },
-        "allowPull": { "type": "boolean" },
+        "allowPull": { "type": "boolean", "description": "Allow shelve pull and shelve sync to write this environment's values to the .env file. Doesn't stop shelve run, the app or the API from reading them." },
         "requireConfirmation": { "type": "boolean" }
       },
       "additionalProperties": false
