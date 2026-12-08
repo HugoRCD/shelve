@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { AuditLogResponse } from '@types'
+import { TeamRole } from '@types'
 import { sql } from 'drizzle-orm'
 
 const querySchema = z.object({
@@ -12,7 +13,8 @@ const querySchema = z.object({
 
 export default defineEventHandler(async (event): Promise<AuditLogResponse> => {
   const slug = await getTeamSlugFromEvent(event)
-  const { team } = await requireUserTeam(event, slug)
+  // Entries carry teammates' IPs and user agents, so members can't read them.
+  const { team } = await requireUserTeam(event, slug, { minRole: TeamRole.ADMIN })
   const { limit, cursor, action, actorType, projectId } = await getValidatedQuery(event, querySchema.parse)
 
   const baseConditions = [eq(schema.auditLogs.teamId, team.id)]

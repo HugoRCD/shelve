@@ -280,7 +280,8 @@ export const environments = pgTable('environments', {
 
 export const auditLogs = pgTable('audit_logs', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
-  teamId: bigint({ mode: 'number' }).references(() => teams.id, { onDelete: 'cascade' }),
+  // No foreign key: a deleted team's entries stay until the retention window deletes them.
+  teamId: bigint({ mode: 'number' }),
   actorType: varchar({ length: 16 }).notNull(),
   actorId: bigint({ mode: 'number' }),
   action: varchar({ length: 64 }).notNull(),

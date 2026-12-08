@@ -20,6 +20,7 @@ export type AuditAction =
   | 'team.invitation.accept'
   | 'team.invitation.cancel'
   | 'team.update'
+  | 'team.delete'
   | 'auth.login'
   | 'auth.logout'
 

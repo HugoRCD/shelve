@@ -3,7 +3,7 @@ title: Audit Logs
 description: Review every privileged action performed on your teams, projects, and secrets.
 ---
 
-Every security-relevant action in Shelve is recorded in an audit log that no API can edit. The feed is scoped to a team and visible from **Team → Audit logs**.
+Every security-relevant action in Shelve is recorded in an audit log that no API can edit. The feed is scoped to a team and visible to its admins and owners from **Team → Audit logs**. Members can't read it, since entries include their teammates' IPs and user agents.
 
 ## What gets logged
 
@@ -20,7 +20,7 @@ Every entry stores the actor, IP, user agent, resource type/id, and a metadata J
 
 ## API
 
-Retrieve logs via the REST API:
+Retrieve logs via the REST API, with an API key of an admin or owner of the team:
 
 ```bash [terminal]
 curl https://app.shelve.cloud/api/teams/<slug>/audit-logs \
@@ -81,6 +81,6 @@ An audit entry is written before the response is sent. If recording fails, the e
 
 ## Retention
 
-Audit entries are deleted 30 days after they are recorded, and all of a team's entries are deleted with the team. Shelve removes expired entries while it records new events, at most once an hour, so an entry can stay a little longer than 30 days.
+Audit entries are deleted 30 days after they are recorded. Deleting a team doesn't delete its entries: they leave the app with the team, but stay in the database until they expire, along with a `team.delete` entry that records who deleted it. Shelve removes expired entries while it records new events, at most once an hour, so an entry can stay a little longer than 30 days.
 
 On self-hosted deployments, set `NUXT_PRIVATE_AUDIT_RETENTION_DAYS` to keep entries for a different number of days, or to `0` to keep every entry and prune the `audit_logs` table yourself.

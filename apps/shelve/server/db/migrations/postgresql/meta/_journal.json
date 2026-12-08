@@ -120,6 +120,13 @@
       "when": 1795377101203,
       "tag": "0016_api_key_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796734213224,
+      "tag": "0017_audit_logs_keep_deleted_teams",
+      "breakpoints": true
     }
   ]
 }
