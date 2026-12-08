@@ -3,7 +3,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest'
 import type { H3Event } from 'h3'
 import { generateApiKey, hashToken, safeEqualHex } from '../../server/utils/api-keys'
 import { API_KEY_PREFIX, API_KEY_START_LENGTH } from '../../server/utils/constants'
-import { getClientIp, isIpInCidr } from '../../server/utils/ip'
+import { getClientIp, isIpInCidr, isSameNetwork } from '../../server/utils/ip'
 
 type FakeRequest = { forwardedFor?: string; remoteAddress: string }
 let trustProxy: unknown = 0
@@ -180,5 +180,26 @@ describe('getClientIp', () => {
     trustProxy = 1
     expect(getClientIp(request('x'.repeat(60), '192.0.2.1'))).toBe('192.0.2.1')
     expect(getClientIp(request(undefined, '192.0.2.1'))).toBe('192.0.2.1')
+  })
+})
+
+describe('isSameNetwork', () => {
+  test('matches one IPv4 address, not its neighbours', () => {
+    expect(isSameNetwork('203.0.113.7', '203.0.113.7')).toBe(true)
+    expect(isSameNetwork('203.0.113.7', '203.0.113.8')).toBe(false)
+  })
+
+  test('matches an IPv6 /64, not the /64 next to it', () => {
+    expect(isSameNetwork('2001:db8:1:2::1', '2001:db8:1:2:abcd:ef01:2345:6789')).toBe(true)
+    expect(isSameNetwork('2001:db8:1:2::1', '2001:db8:1:3::1')).toBe(false)
+  })
+
+  test('reads IPv4-mapped IPv6 addresses as IPv4', () => {
+    expect(isSameNetwork('::ffff:203.0.113.7', '203.0.113.7')).toBe(true)
+  })
+
+  test('never matches across families or with a malformed address', () => {
+    expect(isSameNetwork('203.0.113.7', '2001:db8::1')).toBe(false)
+    expect(isSameNetwork('unknown', 'unknown')).toBe(false)
   })
 })

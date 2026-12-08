@@ -261,6 +261,8 @@ export const cliDeviceAuth = pgTable('cli_device_auth', {
   apiKeyId: bigint({ mode: 'number' }).references(() => apiKeys.id, { onDelete: 'set null' }),
   accessToken: varchar({ length: 128 }),
   clientMeta: jsonb().$type<CliDeviceClientMeta>(),
+  /** The address the CLI started the request from, kept while it's pending. */
+  ip: varchar({ length: 45 }),
   expiresAt: timestamp().notNull(),
   createdAt: timestamp().defaultNow().notNull(),
 }, (table) => [

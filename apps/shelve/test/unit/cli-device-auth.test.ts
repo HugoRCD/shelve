@@ -62,3 +62,19 @@ describe('expired device requests', () => {
     ])
   })
 })
+
+describe('device request status', () => {
+  test('says whether the viewer is on the network the CLI started from', async () => {
+    const future = new Date(Date.now() + 60_000)
+    await db.insert(schema.cliDeviceAuth).values([
+      { deviceCodeHash: hashDeviceCode('known-ip'), userCode: 'DDDD-DDDD', ip: '203.0.113.7', expiresAt: future },
+      { deviceCodeHash: hashDeviceCode('no-ip'), userCode: 'EEEE-EEEE', ip: null, expiresAt: future },
+    ])
+
+    expect(await getDeviceAuthStatus('DDDD-DDDD', '203.0.113.7')).toMatchObject({ sameNetwork: true })
+    expect(await getDeviceAuthStatus('DDDD-DDDD', '198.51.100.2')).toMatchObject({ sameNetwork: false })
+    expect(await getDeviceAuthStatus('DDDD-DDDD', null)).toMatchObject({ sameNetwork: false })
+    // An unknown address on both sides proves nothing.
+    expect(await getDeviceAuthStatus('EEEE-EEEE', null)).toMatchObject({ sameNetwork: false })
+  })
+})

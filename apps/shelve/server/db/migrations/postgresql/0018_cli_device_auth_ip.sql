@@ -1,0 +1,1 @@
+ALTER TABLE "cli_device_auth" ADD COLUMN "ip" varchar(45);

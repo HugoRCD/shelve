@@ -45,6 +45,18 @@ const deviceLabel = computed(() => {
   return parts.length ? parts.join(' · ') : 'Unknown device'
 })
 
+// Off the CLI's network, the link alone isn't enough: the code must come from the terminal.
+const sameNetwork = computed(() => !!deviceStatus.value?.sameNetwork)
+const typedCode = ref('')
+const typedUserCode = computed(() => {
+  const raw = typedCode.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8)
+  return raw.length > 4 ? `${raw.slice(0, 4)}-${raw.slice(4)}` : raw
+})
+const codeConfirmed = computed(() => sameNetwork.value || typedUserCode.value === userCode.value)
+const typedCodeError = computed(() =>
+  typedUserCode.value.length === 9 && !codeConfirmed.value ? 'This code doesn\'t match the request.' : undefined,
+)
+
 const requestPending = computed(() => deviceStatus.value?.status === 'pending')
 const isInvalid = computed(() =>
   !!userCode.value
@@ -54,7 +66,7 @@ const isInvalid = computed(() =>
 )
 
 async function approve() {
-  if (!userCode.value) return
+  if (!userCode.value || !codeConfirmed.value) return
   approving.value = true
   try {
     await $fetch('/api/auth/device/approve', {
@@ -119,7 +131,7 @@ useSeoMeta({
           </template>
         </p>
         <p
-          v-if="userCode && !done"
+          v-if="userCode && !done && sameNetwork"
           class="mt-3 font-mono text-base sm:text-lg tracking-[0.35em] text-highlighted tabular-nums"
         >
           {{ userCode }}
@@ -211,6 +223,23 @@ useSeoMeta({
               </p>
             </div>
 
+            <UFormField
+              v-if="!sameNetwork"
+              label="Code shown in your terminal"
+              description="Only enter a code from a terminal you started yourself."
+              :error="typedCodeError"
+            >
+              <UInput
+                v-model="typedCode"
+                placeholder="XXXX-XXXX"
+                autocomplete="off"
+                autofocus
+                size="lg"
+                class="w-full font-mono"
+                @keydown.enter="approve"
+              />
+            </UFormField>
+
             <p class="text-xs text-muted text-center">
               Grants a revocable CLI API key (read & write, 90-day expiry).
             </p>
@@ -222,7 +251,7 @@ useSeoMeta({
                 class="rounded-none"
                 label="Authorize CLI"
                 :loading="approving"
-                :disabled="denying"
+                :disabled="denying || !codeConfirmed"
                 @click="approve"
               />
               <UButton

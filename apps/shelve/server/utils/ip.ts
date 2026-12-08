@@ -97,3 +97,15 @@ export function isIpInCidr(ip: string, cidr: string): boolean {
   }
   return true
 }
+
+/**
+ * Whether two addresses come from the same network: the same IPv4 address, which a NAT shares,
+ * or the same IPv6 /64, which a device's temporary addresses share.
+ */
+export function isSameNetwork(a: string, b: string): boolean {
+  const first = parseIp(a)
+  const second = parseIp(b)
+  if (!first || !second || first.length !== second.length) return false
+  const groups = first.length === 8 ? 4 : 2
+  return first.slice(0, groups).every((group, i) => group === second[i])
+}

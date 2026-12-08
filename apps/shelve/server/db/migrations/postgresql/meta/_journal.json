@@ -127,6 +127,13 @@
       "when": 1796734213224,
       "tag": "0017_audit_logs_keep_deleted_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796769839180,
+      "tag": "0018_cli_device_auth_ip",
+      "breakpoints": true
     }
   ]
 }
