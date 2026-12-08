@@ -2,4 +2,4 @@
 "@shelve/app": patch
 ---
 
-Send `X-Content-Type-Options: nosniff` with every response, so browsers never treat a response as a different content type than the one Shelve declares.
+Send `X-Content-Type-Options: nosniff` with every response, so browsers don't load a response as a script or stylesheet unless Shelve declared it as one.
