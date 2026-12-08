@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TeamRole } from '@types'
 
 const createVariablesSchema = z.object({
   autoUppercase: z.boolean().optional(),
@@ -18,7 +19,7 @@ const createVariablesSchema = z.object({
 })
 
 export default eventHandler(async (event) => {
-  const { team, project } = await requireUserTeamProject(event, { projectWide: false })
+  const { team, project, member } = await requireUserTeamProject(event, { projectWide: false })
   const body = await readValidatedBody(event, createVariablesSchema.parse)
 
   await assertPushAllowedForEnvironmentIds(body.environmentIds, team.id, project.id)
@@ -33,6 +34,18 @@ export default eventHandler(async (event) => {
   }
 
   const variablesService = new VariablesService(event)
+
+  // Members add variables and values; changing a value that's already set takes an admin.
+  if (member.role === TeamRole.MEMBER) {
+    const changed = await variablesService.findChangedValues({ projectId: project.id, autoUppercase: body.autoUppercase, environmentIds: body.environmentIds, variables: body.variables })
+    if (changed.length) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: `Only team admins can change existing values, and these keys already have a different value: ${changed.join(', ')}`,
+      })
+    }
+  }
+
   await variablesService.createVariables(event, {
     projectId: project.id,
     autoUppercase: body.autoUppercase,

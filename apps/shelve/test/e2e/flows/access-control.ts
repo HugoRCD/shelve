@@ -222,6 +222,37 @@ export function registerAccessControlTests(ctx: E2EContext) {
     }
   })
 
+  test('members add values, but only admins change a value that is already set', async () => {
+    const environmentId = environments[0]!.id
+    const variablesUrl = `/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`
+    const push = (as: typeof intruder, variables: { key: string; value: string }[]) =>
+      as(variablesUrl, { method: 'POST', body: { environmentIds: [environmentId], variables } })
+    const valueOf = async (key: string) => {
+      const variables = await ctx.api<Variable[]>(variablesUrl)
+      return variables.find(v => v.key === key)?.values.find(v => v.environmentId === environmentId)?.value
+    }
+
+    await push(ctx.api, [{ key: 'E2E_SHARED', value: 'set-by-owner' }])
+    // Pushing the same value again, or a new key, goes through.
+    await push(intruder, [{ key: 'E2E_SHARED', value: 'set-by-owner' }, { key: 'E2E_ADDED_BY_MEMBER', value: 'new' }])
+    // One changed value refuses the whole push, so its new keys aren't saved either.
+    await expect(push(intruder, [{ key: 'E2E_SHARED', value: 'changed' }, { key: 'E2E_NOT_SAVED', value: 'new' }]))
+      .rejects.toMatchObject({ statusCode: 403, data: { statusMessage: expect.stringContaining('E2E_SHARED') } })
+    expect(await valueOf('E2E_SHARED')).toBe('set-by-owner')
+    expect(await valueOf('E2E_ADDED_BY_MEMBER')).toBe('new')
+    expect(await valueOf('E2E_NOT_SAVED')).toBeUndefined()
+
+    const membership = (await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)).members.find(m => m.user.email === intruderEmail)!
+    await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'admin' } })
+    try {
+      await push(intruder, [{ key: 'E2E_SHARED', value: 'changed-by-admin' }])
+    } finally {
+      // Later tests expect the intruder to be a member.
+      await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'member' } })
+    }
+    expect(await valueOf('E2E_SHARED')).toBe('changed-by-admin')
+  })
+
   test('an admin of one team cannot change member roles in another team', async () => {
     const before = await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)
     const membership = before.members.find(m => m.user.email === intruderEmail)!

@@ -10,10 +10,13 @@ const ERROR_MESSAGES: Record<number, string> = {
 
 export class ErrorService {
 
-  static handleApiError = (ctx: { response: Response }): void => {
+  static handleApiError = (ctx: { response: Response & { _data?: { statusMessage?: string } } }): void => {
     const { status } = ctx.response
-    const message = ERROR_MESSAGES[status]
-      ?? (ctx.response.statusText || `Request failed (${status})`)
+    // A refusal can have a reason the user can act on, such as a member changing a value that's already set.
+    const reason = status === 403 ? ctx.response._data?.statusMessage : undefined
+    const message = reason
+      ? `Access denied — ${reason}`
+      : ERROR_MESSAGES[status] ?? (ctx.response.statusText || `Request failed (${status})`)
 
     if (isDebug()) {
       debugLog('API error', { status, url: ctx.response.url })
