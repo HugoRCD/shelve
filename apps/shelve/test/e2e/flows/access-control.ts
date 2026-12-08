@@ -214,8 +214,12 @@ export function registerAccessControlTests(ctx: E2EContext) {
 
     const membership = (await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)).members.find(m => m.user.email === intruderEmail)!
     await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'admin' } })
-    await expect(intruder(auditLogs)).resolves.toMatchObject({ logs: expect.any(Array) })
-    await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'member' } })
+    try {
+      await expect(intruder(auditLogs)).resolves.toMatchObject({ logs: expect.any(Array) })
+    } finally {
+      // Later tests expect the intruder to be a member.
+      await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'member' } })
+    }
   })
 
   test('an admin of one team cannot change member roles in another team', async () => {
