@@ -11,7 +11,7 @@ type OAuthProvider = 'github' | 'google'
  * This deployment's public origin: `BETTER_AUTH_URL`, else `NUXT_PUBLIC_APP_URL`. On Vercel it falls back to
  * the production domain or the preview's own URL. Left undefined (inferred per request) in local dev and tests.
  */
-function resolveBaseURL(appUrl: string | undefined): string | undefined {
+export function resolveBaseURL(appUrl: string | undefined): string | undefined {
   const configured = process.env.BETTER_AUTH_URL || appUrl
   if (configured) return new URL(configured).origin
   if (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL)

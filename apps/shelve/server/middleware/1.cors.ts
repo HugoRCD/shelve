@@ -17,6 +17,8 @@ export default defineEventHandler((event) => {
     const vercelPreviewPattern = /^https:\/\/.*\.vercel\.app$/
 
     const isAllowedOrigin =
+      // This deployment's own URL, which Better Auth trusts too.
+      origin === resolveBaseURL(runtimeConfig.public.appUrl) ||
       prodDomainPattern.test(origin) ||
       (process.env.NODE_ENV === 'development' && devDomainPattern.test(origin)) ||
       (isVercelEnvironment && vercelPreviewPattern.test(origin)) ||
