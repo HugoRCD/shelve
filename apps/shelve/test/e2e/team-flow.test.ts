@@ -19,6 +19,7 @@ describe('Team → Project → Variables E2E flow', async () => {
     env: {
       NUXT_TEST_SEED: '1',
       NUXT_PUBLIC_APP_URL: E2E_APP_URL,
+      NUXT_PRIVATE_ALLOWED_ORIGINS: E2E_APP_URL,
     },
   })
 

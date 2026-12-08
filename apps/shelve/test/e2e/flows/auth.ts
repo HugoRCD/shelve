@@ -3,7 +3,7 @@ import { url, fetch } from '@nuxt/test-utils/e2e'
 import { test, expect } from 'vitest'
 import type { AuditLogResponse } from '@types'
 import type { E2EContext } from '../helpers'
-import { E2E_APP_URL, seedUser } from '../helpers'
+import { E2E_APP_URL, authedFetch, seedUser } from '../helpers'
 
 /** POSTs an empty JSON body with the given headers, `Host` included, which `fetch` won't let us set. */
 function postWithHeaders(path: string, headers: Record<string, string>): Promise<{ status: number; body: any }> {
@@ -55,5 +55,19 @@ export function registerAuthTests(ctx: E2EContext) {
 
     const sessionCookie = response.headers.getSetCookie().find(value => value.startsWith(`${sessionName}=`))
     expect(sessionCookie).toMatch(new RegExp(`^${sessionName}=;.*Max-Age=0`))
+  })
+
+  test('signing out other devices ends every other session of that user, and only those', async () => {
+    const traveller = { username: 'e2e-traveller', email: 'e2e-traveller@shelve.cloud' }
+    const laptop = authedFetch((await seedUser(traveller)).cookie)
+    const phone = authedFetch((await seedUser(traveller)).cookie)
+    await expect(phone('/api/user/me')).resolves.toMatchObject({ email: traveller.email })
+
+    // Better Auth takes a cookie-signed POST only from a trusted origin, as the app's own page sends.
+    await laptop('/api/auth/revoke-other-sessions', { method: 'POST', body: {}, headers: { Origin: E2E_APP_URL } })
+
+    await expect(phone('/api/user/me')).rejects.toMatchObject({ statusCode: 401 })
+    await expect(laptop('/api/user/me')).resolves.toMatchObject({ email: traveller.email })
+    await expect(ctx.api('/api/user/me')).resolves.toMatchObject({ email: 'e2e@shelve.cloud' })
   })
 }
