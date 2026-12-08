@@ -55,6 +55,27 @@ export class VariablesService {
   }
 
   // Public methods
+
+  /** Keys of `input` that already have a different value in one of its environments. */
+  async findChangedValues(input: Pick<CreateVariablesInput, 'projectId' | 'autoUppercase' | 'environmentIds' | 'variables'>): Promise<string[]> {
+    const { projectId, autoUppercase = true, environmentIds } = input
+    const values = new Map(input.variables.map(v => [autoUppercase ? v.key.toUpperCase() : v.key, v.value]))
+    const stored = await db.select({ key: schema.variables.key, value: schema.variableValues.value })
+      .from(schema.variableValues)
+      .innerJoin(schema.variables, eq(schema.variables.id, schema.variableValues.variableId))
+      .where(and(
+        eq(schema.variables.projectId, projectId),
+        inArray(schema.variables.key, [...values.keys()]),
+        inArray(schema.variableValues.environmentId, environmentIds),
+      ))
+    const changed = new Set<string>()
+    // One at a time, like `createVariables`: pglite has a single connection and the encryption service queries it.
+    for (const row of stored) {
+      if (!changed.has(row.key) && await this.encryption.decrypt(projectId, row.value) !== values.get(row.key)) changed.add(row.key)
+    }
+    return [...changed]
+  }
+
   async createVariables(event: H3Event, input: CreateVariablesInput): Promise<void> {
     const { projectId, variables: varsToCreate, autoUppercase = true, environmentIds, syncWithGitHub } = input
 

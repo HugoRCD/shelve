@@ -13,7 +13,7 @@ Shelve has three roles: **Owner**, **Admin**, and **Member**.
 
 - **Owner**: The user who created the team. The owner has full control over the team, members and projects. He's the only one who can delete projects, variables, environments, and the team itself.
 - **Admin**: Users with admin permissions can manage the team, members, and projects. They can't delete the team or change the owner.
-- **Member**: Users with member permissions can only view the settings of the team and projects. They can't make any changes but can create and update variables.
+- **Member**: Users with member permissions can only view the settings of the team and projects. They can't make any changes but can read variables and add new ones. Changing a value that's already set takes an admin: a member's push that would change one is refused as a whole, while values that stay the same are accepted.
 
 ### Workspaces
 

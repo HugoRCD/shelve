@@ -55,7 +55,8 @@ export function useVariablesService() {
       created = true
     } catch (error) {
       if (input.syncWithGitHub) toastGithubError(error, 'An error occurred')
-      else toast.error('An error occurred')
+      // Shows the reason, such as a member changing a value that's already set.
+      else toast.error('An error occurred', { description: (error as { data?: { statusMessage?: string } }).data?.statusMessage })
     }
     createLoading.value = false
     await fetchVariables()
