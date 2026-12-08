@@ -47,6 +47,13 @@ export function registerAuthTests(ctx: E2EContext) {
     expect(logs.find(entry => entry.metadata?.name === 'forwarded-ip')?.ip).toMatch(loopback)
   })
 
+  test('requests from the app\'s own URL pass the origin check, and other sites are refused', async () => {
+    const create = (origin: string) => ctx.api('/api/api-keys', { method: 'POST', body: { name: 'origin-check' }, headers: { Origin: origin } })
+
+    await expect(create(E2E_APP_URL)).resolves.toMatchObject({ key: expect.any(String) })
+    await expect(create('https://attacker.example')).rejects.toMatchObject({ statusCode: 403 })
+  })
+
   test('deleting an account ends its session', async () => {
     const { cookie } = await seedUser({ username: 'e2e-leaver', email: 'e2e-leaver@shelve.cloud' })
     const sessionName = cookie.split('=')[0]!
