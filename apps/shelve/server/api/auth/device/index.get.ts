@@ -7,5 +7,5 @@ const querySchema = z.object({
 
 export default defineEventHandler(async (event) => {
   const { user_code: userCode } = await getValidatedQuery(event, querySchema.parse)
-  return getDeviceAuthStatus(userCode)
+  return getDeviceAuthStatus(userCode, getClientIp(event))
 })

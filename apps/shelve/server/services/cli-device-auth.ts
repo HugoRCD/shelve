@@ -6,7 +6,7 @@ import { cliDeviceAuth } from '../db/schema'
 import type { CliDeviceClientMeta } from '../db/schema'
 import { generateApiKey, hashToken, safeEqualHex } from '../utils/api-keys'
 import { getAppOrigin } from '../utils/app-origin'
-import { getClientIp } from '../utils/ip'
+import { getClientIp, isSameNetwork } from '../utils/ip'
 import { logAuditForTeams, resolveTeamIdsFromApiKeyScopes } from './audit'
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
@@ -89,7 +89,7 @@ function checkRateLimit(
 async function expireStaleRequests(): Promise<void> {
   const now = new Date()
   await db.update(cliDeviceAuth)
-    .set({ status: 'expired' })
+    .set({ status: 'expired', ip: null })
     .where(and(
       eq(cliDeviceAuth.status, 'pending'),
       lt(cliDeviceAuth.expiresAt, now),
@@ -127,8 +127,8 @@ export async function startDeviceAuth(
   event: H3Event,
   clientMeta?: CliDeviceClientMeta,
 ): Promise<DeviceAuthStartResult> {
-  const ip = getClientIp(event) ?? 'unknown'
-  const rate = checkRateLimit(initAttempts, ip, DEVICE_INIT_RATE_LIMIT)
+  const ip = getClientIp(event)
+  const rate = checkRateLimit(initAttempts, ip ?? 'unknown', DEVICE_INIT_RATE_LIMIT)
   if (!rate.allowed) {
     throw createError({ statusCode: 429, statusMessage: 'Too many device login attempts. Try again later.' })
   }
@@ -146,6 +146,7 @@ export async function startDeviceAuth(
         deviceCodeHash: hashDeviceCode(deviceCode),
         userCode,
         clientMeta: clientMeta ?? {},
+        ip,
         expiresAt,
       })
       break
@@ -169,20 +170,25 @@ export async function startDeviceAuth(
   }
 }
 
-export async function getDeviceAuthStatus(userCode: string) {
+/**
+ * The request behind `userCode`. `sameNetwork` says whether `viewerIp` shares the CLI's network;
+ * when it doesn't, the approve page asks for the code from the terminal instead of trusting the link.
+ */
+export async function getDeviceAuthStatus(userCode: string, viewerIp?: string | null) {
   await expireStaleRequests()
   const row = await findByUserCode(userCode)
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Authorization request not found' })
   }
   if (row.expiresAt.getTime() < Date.now() && row.status === 'pending') {
-    await db.update(cliDeviceAuth).set({ status: 'expired' }).where(eq(cliDeviceAuth.id, row.id))
+    await db.update(cliDeviceAuth).set({ status: 'expired', ip: null }).where(eq(cliDeviceAuth.id, row.id))
     throw createError({ statusCode: 400, statusMessage: 'Device authorization expired' })
   }
   return {
     status: row.status,
     clientMeta: row.clientMeta ?? {},
     expiresAt: row.expiresAt,
+    sameNetwork: !!row.ip && !!viewerIp && isSameNetwork(row.ip, viewerIp),
   }
 }
 
@@ -238,6 +244,7 @@ export async function approveDeviceAuth(event: H3Event, user: User, userCode: st
       userId: user.id,
       apiKeyId: created.id,
       accessToken: key,
+      ip: null,
     })
     .where(eq(cliDeviceAuth.id, row.id))
 
@@ -259,7 +266,7 @@ export async function denyDeviceAuth(userCode: string) {
   assertNotExpired(row)
 
   await db.update(cliDeviceAuth)
-    .set({ status: 'denied' })
+    .set({ status: 'denied', ip: null })
     .where(eq(cliDeviceAuth.id, row.id))
 
   return { denied: true }
@@ -280,7 +287,7 @@ export async function pollDeviceAuthToken(event: H3Event, deviceCode: string) {
   }
 
   if (row.expiresAt.getTime() < Date.now() && row.status === 'pending') {
-    await db.update(cliDeviceAuth).set({ status: 'expired' }).where(eq(cliDeviceAuth.id, row.id))
+    await db.update(cliDeviceAuth).set({ status: 'expired', ip: null }).where(eq(cliDeviceAuth.id, row.id))
     throw createError({ statusCode: 400, statusMessage: 'Device authorization expired' })
   }
 
