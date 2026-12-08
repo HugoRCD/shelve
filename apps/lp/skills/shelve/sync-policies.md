@@ -32,7 +32,7 @@ Control **who wins** when local `.env` and Shelve diverge.
 
 Server project policy **cannot be relaxed** from local config (stricter `allowPush: false` wins).
 
-`allowPull: false` only keeps values out of files. It doesn't stop reads: `shelve run`, `shelve diff --show-values`, the app and the API still return the values. Don't treat it as access control; an API key scoped to specific environments is.
+`allowPull: false` only keeps values out of `.env` files. It doesn't stop reads: `shelve run` (which also writes its encrypted offline cache), `shelve diff --show-values` (changed keys only), the app and the API still return the values. Don't treat it as access control; an API key scoped to specific environments is.
 
 ## Commands
 
