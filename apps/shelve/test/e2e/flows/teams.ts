@@ -48,7 +48,12 @@ export function registerTeamTests(ctx: E2EContext) {
     const { slug } = await sender<{ slug: string }>('/api/teams', { method: 'POST', body: { name: 'E2E Invites' } })
     const invite = (i: number) => sender(`/api/teams/${slug}/invitations`, { method: 'POST', body: { email: `e2e-guest-${i}@shelve.cloud` } })
 
-    for (let i = 1; i <= 25; i++) await invite(i)
-    await expect(invite(26)).rejects.toMatchObject({ statusCode: 429 })
+    try {
+      for (let i = 1; i <= 25; i++) await invite(i)
+      await expect(invite(26)).rejects.toMatchObject({ statusCode: 429 })
+    } finally {
+      // The local test database outlives the run: a leftover team would make the next run's create fail.
+      await sender(`/api/teams/${slug}`, { method: 'DELETE' })
+    }
   })
 }

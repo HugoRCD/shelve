@@ -32,4 +32,7 @@ export default defineNitroPlugin(async () => {
       }
     }
   }
+
+  // The local test database outlives the run, and an earlier run's counters would refuse this run's requests.
+  await db.delete(schema.rateLimits)
 })
