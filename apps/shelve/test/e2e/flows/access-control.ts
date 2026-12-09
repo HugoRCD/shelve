@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { request } from 'node:http'
 import { url, fetch } from '@nuxt/test-utils/e2e'
 import { test, expect } from 'vitest'
@@ -428,6 +429,25 @@ export function registerAccessControlTests(ctx: E2EContext) {
     const res = await fetch(url('/login'))
     expect(res.headers.get('x-frame-options')).toBe('DENY')
     expect(res.headers.get('content-security-policy')).toContain('frame-ancestors \'none\'')
+  })
+
+  test('the report-only content security policy allows exactly the inline scripts the page ships', async () => {
+    const res = await fetch(url('/login'))
+    const html = await res.text()
+    const scriptSrc = res.headers.get('content-security-policy-report-only')?.split(';').find(directive => directive.trim().startsWith('script-src'))
+    const inlineScripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].filter(([, attributes, content]) => content && !attributes!.includes('application/json'))
+
+    expect(inlineScripts.length).toBeGreaterThan(0)
+    expect(scriptSrc?.match(/'sha256-/g)).toHaveLength(inlineScripts.length)
+    for (const [, , content] of inlineScripts) {
+      expect(scriptSrc).toContain(`'sha256-${createHash('sha256').update(content!).digest('base64')}'`)
+    }
+  })
+
+  test('the CSP report endpoint takes 60 requests an hour from one address, then refuses', async () => {
+    const report = () => fetch(url('/api/csp-report'), { method: 'POST', headers: { 'Content-Type': 'application/reports+json' }, body: '[]' })
+    for (let i = 1; i <= 60; i++) expect((await report()).status).toBe(204)
+    expect((await report()).status).toBe(429)
   })
 
   test('browsers are told not to guess the type of pages and API responses', async () => {
