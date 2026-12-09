@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import type { E2EContext } from '../helpers'
+import { authedFetch, seedUser } from '../helpers'
 
 export function registerTeamTests(ctx: E2EContext) {
   test('create a team', async () => {
@@ -40,5 +41,14 @@ export function registerTeamTests(ctx: E2EContext) {
     expect(names).toContain('production')
 
     ctx.environmentIds = envs.map((e: any) => e.id)
+  })
+
+  test('an account can send 25 invitations an hour, then gets a 429', async () => {
+    const sender = authedFetch((await seedUser({ username: 'e2e-inviter', email: 'e2e-inviter@shelve.cloud' })).cookie)
+    const { slug } = await sender<{ slug: string }>('/api/teams', { method: 'POST', body: { name: 'E2E Invites' } })
+    const invite = (i: number) => sender(`/api/teams/${slug}/invitations`, { method: 'POST', body: { email: `e2e-guest-${i}@shelve.cloud` } })
+
+    for (let i = 1; i <= 25; i++) await invite(i)
+    await expect(invite(26)).rejects.toMatchObject({ statusCode: 429 })
   })
 }

@@ -134,6 +134,13 @@
       "when": 1796769839180,
       "tag": "0018_cli_device_auth_ip",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796772270585,
+      "tag": "0019_rate_limits",
+      "breakpoints": true
     }
   ]
 }
