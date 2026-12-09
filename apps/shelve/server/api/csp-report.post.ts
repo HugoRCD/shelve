@@ -3,9 +3,12 @@ import type { RateLimit } from '~~/server/utils/rate-limit'
 /** Anyone can post reports, so each address gets an hourly budget: repeats of a violation add nothing to the logs. */
 const REPORTS_PER_IP: RateLimit = { max: 60, windowMs: 60 * 60 * 1000 }
 
-/** A reported URL without its query or fragment: pages carry sign-in and CLI login codes there. */
-function withoutQuery(value: unknown): string | undefined {
-  return typeof value === 'string' ? value.split(/[?#]/)[0]!.slice(0, 300) : undefined
+/**
+ * A reported URL that is safe to log: pages carry sign-in and CLI login codes in the query, and invitation
+ * links carry their token in the path.
+ */
+function loggableUrl(value: unknown): string | undefined {
+  return typeof value === 'string' ? value.split(/[?#]/)[0]!.replace(/\/invite\/[^/]+/, '/invite/:token').slice(0, 300) : undefined
 }
 
 /**
@@ -23,9 +26,9 @@ export default defineEventHandler(async (event) => {
     if (!report || typeof report !== 'object') continue
     console.warn('[csp] would block', {
       directive: String(report.effectiveDirective ?? report['effective-directive'] ?? report['violated-directive'] ?? '').slice(0, 100),
-      blocked: withoutQuery(report.blockedURL ?? report['blocked-uri']),
-      page: withoutQuery(report.documentURL ?? report['document-uri']),
-      source: withoutQuery(report.sourceFile ?? report['source-file']),
+      blocked: loggableUrl(report.blockedURL ?? report['blocked-uri']),
+      page: loggableUrl(report.documentURL ?? report['document-uri']),
+      source: loggableUrl(report.sourceFile ?? report['source-file']),
       line: Number(report.lineNumber ?? report['line-number']) || undefined,
     })
   }
