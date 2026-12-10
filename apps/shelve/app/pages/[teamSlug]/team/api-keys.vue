@@ -51,7 +51,11 @@ function revoke(apiKey: TeamApiKey) {
     danger: true,
     onSuccess() {
       toast.promise(
-        $fetch(`/api/teams/${teamSlug}/api-keys/${apiKey.id}`, { method: 'DELETE' }).then(fetchApiKeys),
+        $fetch(`/api/teams/${teamSlug}/api-keys/${apiKey.id}`, { method: 'DELETE' }).then(() => {
+          // Drops the row even when the refresh fails, so nobody revokes the key twice.
+          apiKeys.value = apiKeys.value.filter(key => key.id !== apiKey.id)
+          return fetchApiKeys()
+        }),
         {
           loading: 'Revoking API key...',
           success: 'API key revoked',
