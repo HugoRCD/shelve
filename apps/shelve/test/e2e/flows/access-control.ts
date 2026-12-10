@@ -440,6 +440,21 @@ export function registerAccessControlTests(ctx: E2EContext) {
     for (const res of [page, api]) expect(res.headers.get('x-content-type-options')).toBe('nosniff')
   })
 
+  test('request bodies over 4.5 MiB are refused before a route reads them, with or without a declared length', async () => {
+    const post = (path: string, body: BodyInit, init: RequestInit = {}) =>
+      fetch(url(path), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, ...init })
+    const oversized = JSON.stringify({ pad: 'x'.repeat(5 * 1024 * 1024) })
+
+    expect((await post('/api/auth/device', oversized)).status).toBe(413)
+    // A stream is sent chunked, without a Content-Length to check up front.
+    expect((await post('/api/auth/device', new Blob([oversized]).stream(), { duplex: 'half' } as RequestInit)).status).toBe(413)
+
+    // Just under the limit, the body still reaches the route, which rejects the unknown code.
+    const underLimit = await post('/api/auth/device/token', JSON.stringify({ device_code: 'unknown', pad: 'x'.repeat(4 * 1024 * 1024) }))
+    expect(underLimit.status).toBe(400)
+    expect((await underLimit.json()).statusMessage).toBe('Invalid device code')
+  })
+
   test('an admin of one team cannot rename environments of another team', async () => {
     const target = environments[0]!
     await expect(intruder(`/api/teams/${intruderTeamSlug}/environments/${target.id}`, {
