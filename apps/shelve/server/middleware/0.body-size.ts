@@ -28,18 +28,24 @@ export default defineEventHandler(async (event) => {
   if (declared > MAX_BODY_BYTES) throw tooLarge(event)
 
   const body = await new Promise<Buffer>((resolve, reject) => {
-    const chunks: Buffer[] = []
+    // Copies chunks into one growing buffer: keeping each chunk would cost a Buffer object per byte of a body
+    // sent in one-byte chunks.
+    let buffer = Buffer.alloc(16 * 1024)
     let size = 0
     const onData = (chunk: Buffer) => {
-      size += chunk.length
-      if (size > MAX_BODY_BYTES) {
+      if (size + chunk.length > MAX_BODY_BYTES) {
         req.off('data', onData).pause()
         reject(tooLarge(event))
         return
       }
-      chunks.push(chunk)
+      if (size + chunk.length > buffer.length) {
+        const grown = Buffer.alloc(Math.min(MAX_BODY_BYTES, Math.max(buffer.length * 2, size + chunk.length)))
+        buffer.copy(grown, 0, 0, size)
+        buffer = grown
+      }
+      size += chunk.copy(buffer, size)
     }
-    req.on('data', onData).once('end', () => resolve(Buffer.concat(chunks))).once('error', reject)
+    req.on('data', onData).once('end', () => resolve(buffer.subarray(0, size))).once('error', reject)
   })
   Object.assign(req, { [RAW_BODY]: body })
 })
