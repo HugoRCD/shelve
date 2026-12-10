@@ -106,7 +106,7 @@ export async function authenticateApiKey(
  * Teams a token can reach, or undefined when it isn't restricted. Project and environment
  * restrictions narrow the teams too: a token limited to one project stays out of the owner's other teams.
  */
-async function resolveApiKeyTeamIds(scopes: ApiKeyScopes): Promise<number[] | undefined> {
+export async function resolveApiKeyTeamIds(scopes: ApiKeyScopes): Promise<number[] | undefined> {
   const restrictions: number[][] = []
   if (scopes.teamIds?.length) restrictions.push(scopes.teamIds)
 

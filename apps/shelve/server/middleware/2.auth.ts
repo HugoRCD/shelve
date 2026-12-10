@@ -1,12 +1,15 @@
 import type { H3Event } from 'h3'
 
-/** API keys only reach the team API and `GET /api/user/me`. Account, API key and admin routes need a web session. */
+/**
+ * API keys only reach the team API and `GET /api/user/me`. Account, API key (a team's included) and admin routes
+ * need a web session.
+ */
 function acceptsApiKeys(event: H3Event): boolean {
   // Check the path the router matches: decoded and cut at the first `?`, so encoded characters can't point it elsewhere.
   const path = event.path.split('?')[0]!.replace(/\/+$/, '')
   if (path.includes('\\') || path.split('/').some(segment => segment === '.' || segment === '..')) return false
   if (path === '/api/user/me' || path === '/api/teams') return event.method === 'GET'
-  return path.startsWith('/api/teams/')
+  return path.startsWith('/api/teams/') && path.split('/').filter(Boolean)[3] !== 'api-keys'
 }
 
 export default defineEventHandler(async (event) => {

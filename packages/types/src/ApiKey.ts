@@ -27,6 +27,11 @@ export type ApiKey = {
   user?: User;
 };
 
+/** A team member's API key as the team's admins see it: its scopes only name the team's own teams, projects and environments. */
+export type TeamApiKey = Pick<ApiKey, 'id' | 'name' | 'start' | 'scopes' | 'allowedCidrs' | 'expiresAt' | 'lastRequest' | 'createdAt'> & {
+  user: Pick<User, 'id' | 'username' | 'email' | 'avatar'>;
+};
+
 /** A newly created API key, with the key itself, which is only returned once. */
 export type ApiKeyWithSecret = ApiKey & {
   key: string;

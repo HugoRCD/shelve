@@ -222,6 +222,52 @@ export function registerAccessControlTests(ctx: E2EContext) {
     }
   })
 
+  test('owners revoke a member\'s API key on their team only, and admins only list them', async () => {
+    type Listed = { id: number; name: string; scopes: ApiKeyScopes; user: { email: string } }
+    const intruderTeamId = (await intruder<Team>(`/api/teams/${intruderTeamSlug}`)).id
+    const intruderKey = (name: string, scopes: ApiKeyScopes) =>
+      intruder<{ id: number; key: string }>('/api/api-keys', { method: 'POST', body: { name, scopes } })
+    const bothTeams = await intruderKey('both-teams', { permissions: ['read'], teamIds: [team.id, intruderTeamId] })
+    const thisTeam = await intruderKey('this-team', { permissions: ['read'], teamIds: [team.id] })
+    const elsewhere = await intruderKey('elsewhere', { permissions: ['read'], teamIds: [intruderTeamId] })
+    const apiKeys = `/api/teams/${ctx.teamSlug}/api-keys`
+
+    const listed = await ctx.api<Listed[]>(apiKeys)
+    expect(listed.filter(k => k.user.email === intruderEmail).map(k => k.name).sort()).toEqual(['both-teams', 'this-team'])
+    // The intruder's other team isn't the owner's business.
+    expect(listed.find(k => k.id === bothTeams.id)!.scopes.teamIds).toEqual([team.id])
+
+    await expect(intruder(apiKeys)).rejects.toMatchObject({ statusCode: 403 })
+    const membership = (await ctx.api<Team>(`/api/teams/${ctx.teamSlug}`)).members.find(m => m.user.email === intruderEmail)!
+    await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'admin' } })
+    try {
+      await expect(intruder<Listed[]>(apiKeys)).resolves.toContainEqual(expect.objectContaining({ id: thisTeam.id }))
+      await expect(intruder(`${apiKeys}/${thisTeam.id}`, { method: 'DELETE' })).rejects.toMatchObject({ statusCode: 403 })
+    } finally {
+      await ctx.api(`/api/teams/${ctx.teamSlug}/members/${membership.id}`, { method: 'PUT', body: { role: 'member' } })
+    }
+
+    // An API key, even the owner's own full-access one, can't list or revoke keys.
+    const ownerKey = await createToken('team-keys-by-key', { permissions: ['read', 'write'] })
+    expect((await withToken(ownerKey, apiKeys)).status).toBe(403)
+    expect((await withToken(ownerKey, `${apiKeys}/${thisTeam.id}`, { method: 'DELETE' })).status).toBe(403)
+
+    await expect(ctx.api(`${apiKeys}/${elsewhere.id}`, { method: 'DELETE' })).rejects.toMatchObject({ statusCode: 404 })
+    expect((await withToken(elsewhere.key, `/api/teams/${intruderTeamSlug}/projects`)).status).toBe(200)
+
+    // A key that also reaches another of the member's teams keeps working there.
+    await expect(ctx.api(`${apiKeys}/${bothTeams.id}`, { method: 'DELETE' })).resolves.toEqual({ deleted: false })
+    expect((await withToken(bothTeams.key, `/api/teams/${ctx.teamSlug}/projects`)).status).toBe(403)
+    expect((await withToken(bothTeams.key, `/api/teams/${intruderTeamSlug}/projects`)).status).toBe(200)
+
+    await expect(ctx.api(`${apiKeys}/${thisTeam.id}`, { method: 'DELETE' })).resolves.toEqual({ deleted: true })
+    expect((await withToken(thisTeam.key, `/api/teams/${ctx.teamSlug}/projects`)).status).toBe(401)
+
+    expect((await ctx.api<Listed[]>(apiKeys)).filter(k => k.user.email === intruderEmail)).toEqual([])
+    const { logs } = await ctx.api<{ logs: { action: string; summary: string }[] }>(`/api/teams/${ctx.teamSlug}/audit-logs?action=token.revoke`)
+    expect(logs.map(log => log.summary)).toEqual(['Revoked e2e-intruder\'s API key this-team', 'Revoked e2e-intruder\'s API key both-teams'])
+  })
+
   test('members add values, but only admins change a value that is already set', async () => {
     const environmentId = environments[0]!.id
     const variablesUrl = `/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`

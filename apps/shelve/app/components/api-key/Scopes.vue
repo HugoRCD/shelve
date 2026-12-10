@@ -2,7 +2,7 @@
 import type { ApiKey } from '@types'
 
 const props = defineProps<{
-  apiKey: ApiKey
+  apiKey: Pick<ApiKey, 'scopes' | 'allowedCidrs'>
 }>()
 
 const { scopeLabels, fetchScopeLabels, teamName, projectName, environmentName } = useScopeLabels()
