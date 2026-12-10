@@ -31,14 +31,19 @@ const filteredApiKeys = computed(() => {
   return apiKeys.value.filter(apiKey => apiKey.name.toLowerCase().includes(query) || apiKey.user.username.toLowerCase().includes(query))
 })
 
+let latestFetch = 0
+
 async function fetchApiKeys() {
+  const fetchId = ++latestFetch
   loading.value = true
   try {
-    apiKeys.value = await $fetch<TeamApiKey[]>(`/api/teams/${teamSlug}/api-keys`)
+    const keys = await $fetch<TeamApiKey[]>(`/api/teams/${teamSlug}/api-keys`)
+    // Each revoke refreshes after it commits, so only the newest refresh is sure to leave out every revoked key.
+    if (fetchId === latestFetch) apiKeys.value = keys
   } catch {
     toast.error('Failed to fetch API keys')
   }
-  loading.value = false
+  if (fetchId === latestFetch) loading.value = false
 }
 
 const overlay = useOverlay()

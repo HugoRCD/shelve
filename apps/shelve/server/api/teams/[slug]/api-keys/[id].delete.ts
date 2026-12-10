@@ -12,7 +12,7 @@ export default defineEventHandler(async (event): Promise<{ deleted: boolean }> =
 
   // Locks the key until the revoke commits: two owners revoking it at once would otherwise both narrow it from the
   // same scopes, and the second write would give the first team its access back.
-  const { apiKey, deleted } = await db.transaction(async (tx) => {
+  const { apiKey, user, deleted } = await db.transaction(async (tx) => {
     const [apiKey] = await tx.select().from(schema.apiKeys).where(eq(schema.apiKeys.id, id)).for('update')
     const memberTeamIds = apiKey
       ? (await tx.query.members.findMany({ where: eq(schema.members.userId, apiKey.referenceId), columns: { teamId: true } })).map(member => member.teamId)
@@ -23,6 +23,12 @@ export default defineEventHandler(async (event): Promise<{ deleted: boolean }> =
     // Keys that don't reach the team, other teams' members' included, aren't this team's to revoke.
     if (!apiKey || !reachedTeamIds.includes(team.id)) throw createError({ statusCode: 404, statusMessage: 'API key not found' })
 
+    // Read before the write, so a failed lookup can't turn a committed revoke into an error.
+    const user = await tx.query.users.findFirst({
+      where: eq(schema.users.id, apiKey.referenceId),
+      columns: { username: true, email: true },
+    })
+
     // Restricting the key to the other teams it reaches keeps its project and environment scopes, so it never gains access.
     const otherTeamIds = reachedTeamIds.filter(teamId => teamId !== team.id)
     if (otherTeamIds.length) {
@@ -32,13 +38,9 @@ export default defineEventHandler(async (event): Promise<{ deleted: boolean }> =
     } else {
       await tx.delete(schema.apiKeys).where(eq(schema.apiKeys.id, apiKey.id))
     }
-    return { apiKey, deleted: !otherTeamIds.length }
+    return { apiKey, user, deleted: !otherTeamIds.length }
   })
 
-  const user = await db.query.users.findFirst({
-    where: eq(schema.users.id, apiKey.referenceId),
-    columns: { username: true, email: true },
-  })
   await logAudit(event, {
     teamId: team.id,
     action: 'token.revoke',
