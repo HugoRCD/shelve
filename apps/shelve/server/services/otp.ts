@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { eq, lt, sql } from 'drizzle-orm'
 import { otpRequests } from '../db/schema'
 
 const OTP_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000
@@ -10,8 +10,8 @@ const OTP_MAX_REQUESTS_PER_WINDOW = 3
  */
 export async function reserveOTPRequest(email: string): Promise<{ allowed: boolean; retryAfterMinutes?: number }> {
   const now = new Date()
-  const windowStart = new Date(now.getTime() - OTP_RATE_LIMIT_WINDOW_MS)
-  const expired = sql`${otpRequests.windowStart} < ${windowStart}`
+  // Dates go through the column's encoder: the postgres-js driver can't send a bare Date.
+  const expired = lt(otpRequests.windowStart, new Date(now.getTime() - OTP_RATE_LIMIT_WINDOW_MS))
   const reserved = await db
     .insert(otpRequests)
     .values({ email, count: 1, windowStart: now })
@@ -19,7 +19,7 @@ export async function reserveOTPRequest(email: string): Promise<{ allowed: boole
       target: otpRequests.email,
       set: {
         count: sql`case when ${expired} then 1 else ${otpRequests.count} + 1 end`,
-        windowStart: sql`case when ${expired} then ${now} else ${otpRequests.windowStart} end`,
+        windowStart: sql`case when ${expired} then ${sql.param(now, otpRequests.windowStart)} else ${otpRequests.windowStart} end`,
       },
       setWhere: sql`${expired} or ${otpRequests.count} < ${OTP_MAX_REQUESTS_PER_WINDOW}`,
     })

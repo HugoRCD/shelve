@@ -5,7 +5,9 @@ import { PGlite } from '@electric-sql/pglite'
 import { drizzle } from 'drizzle-orm/pglite'
 import * as schema from '../../server/db/schema'
 
-const client = new PGlite()
+// Like drizzle's postgres-js driver in production, send timestamps as given, so a bare Date fails here too.
+const asIs = (value: string) => value
+const client = new PGlite({ serializers: { 1114: asIs, 1184: asIs } })
 const migrationsDir = join(__dirname, '../../server/db/migrations/postgresql')
 for (const file of readdirSync(migrationsDir).filter(f => f.endsWith('.sql')).sort()) {
   for (const statement of readFileSync(join(migrationsDir, file), 'utf-8').split('--> statement-breakpoint')) {
