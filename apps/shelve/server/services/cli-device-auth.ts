@@ -7,18 +7,17 @@ import type { CliDeviceClientMeta } from '../db/schema'
 import { generateApiKey, hashToken, safeEqualHex } from '../utils/api-keys'
 import { getAppOrigin } from '../utils/app-origin'
 import { getClientIp, isSameNetwork } from '../utils/ip'
+import { enforceRateLimit } from '../utils/rate-limit'
+import type { RateLimit } from '../utils/rate-limit'
 import { logAuditForTeams, resolveTeamIdsFromApiKeyScopes } from './audit'
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 const DEVICE_AUTH_TTL_SECONDS = 15 * 60
 const POLL_INTERVAL_SECONDS = 5
 const CLI_TOKEN_EXPIRES_SECONDS = 90 * 24 * 60 * 60
-const DEVICE_INIT_RATE_LIMIT = 10
-const DEVICE_POLL_RATE_LIMIT = 120
-const RATE_WINDOW_MS = 60 * 1000
-
-const initAttempts = new Map<string, { count: number, resetAt: number }>()
-const pollAttempts = new Map<string, { count: number, resetAt: number }>()
+/** Per client IP. The CLI polls every `POLL_INTERVAL_SECONDS`, well under the poll limit. */
+const DEVICE_START_LIMIT: RateLimit = { max: 10, windowMs: 60 * 1000 }
+const DEVICE_POLL_LIMIT: RateLimit = { max: 120, windowMs: 60 * 1000 }
 
 export const CLI_DEVICE_AUTH = {
   ttlSeconds: DEVICE_AUTH_TTL_SECONDS,
@@ -64,22 +63,6 @@ function generateDeviceCode(): string {
 
 function normalizeUserCode(input: string): string {
   return input.trim().toUpperCase().replace(/\s+/g, '')
-}
-
-function checkRateLimit(
-  map: Map<string, { count: number, resetAt: number }>,
-  key: string,
-  max: number,
-): { allowed: boolean } {
-  const now = Date.now()
-  const entry = map.get(key)
-  if (!entry || now >= entry.resetAt) {
-    map.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS })
-    return { allowed: true }
-  }
-  if (entry.count >= max) return { allowed: false }
-  entry.count += 1
-  return { allowed: true }
 }
 
 /**
@@ -128,10 +111,7 @@ export async function startDeviceAuth(
   clientMeta?: CliDeviceClientMeta,
 ): Promise<DeviceAuthStartResult> {
   const ip = getClientIp(event)
-  const rate = checkRateLimit(initAttempts, ip ?? 'unknown', DEVICE_INIT_RATE_LIMIT)
-  if (!rate.allowed) {
-    throw createError({ statusCode: 429, statusMessage: 'Too many device login attempts. Try again later.' })
-  }
+  await enforceRateLimit(`device-start:ip:${ip ?? 'unknown'}`, DEVICE_START_LIMIT, 'Too many device login attempts.')
 
   await expireStaleRequests()
 
@@ -273,11 +253,8 @@ export async function denyDeviceAuth(userCode: string) {
 }
 
 export async function pollDeviceAuthToken(event: H3Event, deviceCode: string) {
-  const ip = getClientIp(event) ?? 'unknown'
-  const rate = checkRateLimit(pollAttempts, ip, DEVICE_POLL_RATE_LIMIT)
-  if (!rate.allowed) {
-    throw createError({ statusCode: 429, statusMessage: 'Too many polling attempts. Try again later.' })
-  }
+  const ip = getClientIp(event)
+  await enforceRateLimit(`device-poll:ip:${ip ?? 'unknown'}`, DEVICE_POLL_LIMIT, 'Too many polling attempts.')
 
   await expireStaleRequests()
 

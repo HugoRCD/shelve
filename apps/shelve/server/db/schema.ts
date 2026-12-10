@@ -114,6 +114,13 @@ export const otpRequests = pgTable('otp_requests', {
   windowStart: timestamp().notNull(),
 })
 
+/** Requests counted for a rate limit in its current window, one row per key such as `invitation:user:42`. */
+export const rateLimits = pgTable('rate_limits', {
+  key: varchar({ length: 128 }).primaryKey(),
+  count: integer().notNull(),
+  windowStart: timestamp().notNull(),
+}, (table) => [index('rate_limits_window_start_idx').on(table.windowStart)])
+
 export const githubApp = pgTable('github_app', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
   installationId: bigint({ mode: 'number' }).notNull(),
