@@ -41,6 +41,14 @@ Scopes are enforced server-side on every request, so an API key can never outgro
 
 API keys only work on `GET /api/teams`, the team API (`/api/teams/**`) and `GET /api/user/me`. Creating or revoking API keys, changing your account, and admin actions need a signed-in session, so a leaked key can't mint new keys or take over the account.
 
+## Team API keys
+
+A team's admins and owners see every unexpired API key its members hold that reaches the team, from **Team → API keys**. The list shows who holds each key, its prefix, permissions and when it was last used. Its scopes only name the team's own projects and environments, so a member's other teams stay private.
+
+Owners can revoke any of these keys. The key stops working on the team right away. A key that also reaches another team the member belongs to keeps working there, restricted to those teams, and requests to the revoked team return `403`. Any other key is deleted, so its next request returns `401`. Each revoke is logged as `token.revoke`.
+
+These routes need a signed-in session: an API key can't list or revoke keys, a team's included.
+
 ## Expiry
 
 Every API key may carry an `expiresAt`. After that date the key is refused with `401` and deleted. Rotating a short-lived CI key is as simple as creating a new one; no restart or config push is required.
@@ -53,7 +61,7 @@ On self-hosted instances behind a reverse proxy, set [`NUXT_PRIVATE_TRUST_PROXY`
 
 ## Audit trail
 
-API key lifecycle events (`token.create`, `token.delete`) and the writes and variable reads made with a key surface in [audit logs](/docs/core-features/audit-logs) with the key prefix, actor, IP, and user agent. Other reads, such as listing teams or `GET /api/user/me`, are not logged. When something looks wrong, revoke the key from the UI — the hash is deleted and the next request using it returns `401`.
+API key lifecycle events (`token.create`, `token.delete`, `token.revoke`) and the writes and variable reads made with a key surface in [audit logs](/docs/core-features/audit-logs) with the key prefix, actor, IP, and user agent. Other reads, such as listing teams or `GET /api/user/me`, are not logged. When something looks wrong, delete the key from your API keys page — the hash is deleted and the next request using it returns `401`. A team owner can also revoke it for their team, as described in [Team API keys](#team-api-keys).
 
 ## Sending API keys
 

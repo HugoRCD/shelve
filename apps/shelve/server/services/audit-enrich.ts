@@ -144,7 +144,7 @@ function buildResource(
       return {
         type: 'token',
         label: [prefix, name].filter(Boolean).join(' · ') || `API key #${resourceId}`,
-        href: '/user/api-keys',
+        href: `/${teamSlug}/team/api-keys`,
       }
     }
     case 'variable':

@@ -3,6 +3,7 @@ export type AuditActorType = 'user' | 'token' | 'system'
 export type AuditAction =
   | 'token.create'
   | 'token.delete'
+  | 'token.revoke'
   | 'token.use'
   | 'variables.read'
   | 'variables.create'
@@ -27,6 +28,7 @@ export type AuditAction =
 export const AUDIT_ACTIONS: AuditAction[] = [
   'token.create',
   'token.delete',
+  'token.revoke',
   'token.use',
   'variables.read',
   'variables.create',

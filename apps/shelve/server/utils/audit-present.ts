@@ -54,6 +54,8 @@ export function buildSummary(log: AuditLog, maps: AuditLookupMaps): string {
       return `Created API key ${meta.name ?? maps.apiKeys.get(resourceId!)?.name ?? ''}`.trim()
     case 'token.delete':
       return `Deleted API key ${meta.name ?? maps.apiKeys.get(resourceId!)?.name ?? ''}`.trim()
+    case 'token.revoke':
+      return `Revoked ${meta.username ?? 'a member'}'s API key ${meta.name ?? ''}`.trim()
     case 'project.create':
       return `Created project ${meta.name ?? maps.projects.get(resourceId!)?.name ?? ''}`.trim()
     case 'project.update': {

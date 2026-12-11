@@ -105,13 +105,14 @@ export async function authenticateApiKey(
 /**
  * Teams a token can reach, or undefined when it isn't restricted. Project and environment
  * restrictions narrow the teams too: a token limited to one project stays out of the owner's other teams.
+ * Pass a transaction to read inside it.
  */
-async function resolveApiKeyTeamIds(scopes: ApiKeyScopes): Promise<number[] | undefined> {
+export async function resolveApiKeyTeamIds(scopes: ApiKeyScopes, executor: Pick<typeof db, 'query'> = db): Promise<number[] | undefined> {
   const restrictions: number[][] = []
   if (scopes.teamIds?.length) restrictions.push(scopes.teamIds)
 
   if (scopes.projectIds?.length) {
-    const projects = await db.query.projects.findMany({
+    const projects = await executor.query.projects.findMany({
       where: inArray(schema.projects.id, scopes.projectIds),
       columns: { teamId: true },
     })
@@ -119,7 +120,7 @@ async function resolveApiKeyTeamIds(scopes: ApiKeyScopes): Promise<number[] | un
   }
 
   if (scopes.environmentIds?.length) {
-    const environments = await db.query.environments.findMany({
+    const environments = await executor.query.environments.findMany({
       where: inArray(schema.environments.id, scopes.environmentIds),
       columns: { teamId: true },
     })
