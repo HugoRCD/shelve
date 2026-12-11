@@ -1,5 +1,21 @@
 # @shelve/app
 
+## 3.5.1
+
+### Patch Changes
+
+- [#833](https://github.com/HugoRCD/shelve/pull/833) [`d7fa4f0`](https://github.com/HugoRCD/shelve/commit/d7fa4f05297f0c83c15bc255c370e6166e6fa964) Thanks [@HugoRCD](https://github.com/HugoRCD)! - When you approve a CLI login from a browser that isn't on the same network as the terminal, the authorize page now asks for the code the terminal shows before it creates the API key.
+
+- [#836](https://github.com/HugoRCD/shelve/pull/836) [`fc16a1d`](https://github.com/HugoRCD/shelve/commit/fc16a1df63d11bd348337e247e16d5ec14d092d6) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The app now sends a full Content Security Policy in report-only mode: browsers block nothing yet, and report what the policy would block so it can be enforced once those reports are clean.
+
+- [#835](https://github.com/HugoRCD/shelve/pull/835) [`3fb7e94`](https://github.com/HugoRCD/shelve/commit/3fb7e9401432bf783913e2708cc5f4d714c33078) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Asking for a sign-in code by email no longer fails with a server error on the Postgres driver production uses.
+
+- [#838](https://github.com/HugoRCD/shelve/pull/838) [`bbe7298`](https://github.com/HugoRCD/shelve/commit/bbe7298917d879b64695bd82c7a862c82fef4031) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Request bodies over 4.5 MiB now get a 413 before the server reads them all, on self-hosted servers too, including bodies sent in chunks without a declared length. Vercel already refused them.
+
+- [#834](https://github.com/HugoRCD/shelve/pull/834) [`e09b9d8`](https://github.com/HugoRCD/shelve/commit/e09b9d824f18d815f0626f36ed46566772f452e1) Thanks [@HugoRCD](https://github.com/HugoRCD)! - CLI login limits are now counted in the database, so every server instance shares them, and sending team invitations is limited per account and per address.
+
+- [#839](https://github.com/HugoRCD/shelve/pull/839) [`dfbccd8`](https://github.com/HugoRCD/shelve/commit/dfbccd8635b37bbe4e7e55eebddcc0b210af576c) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Teams have an API keys tab, where admins and owners see the API keys their members hold for the team, and owners revoke them. A revoked key stops working on the team right away, and keeps working on the member's other teams it reaches.
+
 ## 3.5.0
 
 ### Minor Changes
