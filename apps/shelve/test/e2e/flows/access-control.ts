@@ -477,10 +477,10 @@ export function registerAccessControlTests(ctx: E2EContext) {
     expect(res.headers.get('content-security-policy')).toContain('frame-ancestors \'none\'')
   })
 
-  test('the report-only content security policy allows exactly the inline scripts the page ships', async () => {
+  test('the enforced content security policy allows exactly the inline scripts the page ships', async () => {
     const res = await fetch(url('/login'))
     const html = await res.text()
-    const scriptSrc = res.headers.get('content-security-policy-report-only')?.split(';').find(directive => directive.trim().startsWith('script-src'))
+    const scriptSrc = res.headers.get('content-security-policy')?.split(';').find(directive => directive.trim().startsWith('script-src'))
     const inlineScripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].filter(([, attributes, content]) => content && !attributes!.includes('application/json'))
 
     expect(inlineScripts.length).toBeGreaterThan(0)

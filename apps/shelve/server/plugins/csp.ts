@@ -1,16 +1,16 @@
 import { createHash } from 'node:crypto'
 
 /**
- * The policy the app will enforce once production reports come back clean. Until then it goes out as
- * Report-Only: browsers block nothing and send what it would have blocked to `/api/csp-report`.
- * `frame-ancestors 'none'` is already enforced by the route rule in `nuxt.config.ts`.
+ * The app's Content Security Policy: browsers block what it doesn't allow and send what they blocked to
+ * `/api/csp-report`. On pages it replaces the `frame-ancestors 'none'` policy that the route rule in
+ * `nuxt.config.ts` sets on every response, so it repeats that directive.
  */
 const POLICY = [
   'default-src \'self\'',
   // Nuxt Icon and Nuxt UI write `<style>` tags and `style` attributes at runtime, which no hash can cover.
   'style-src \'self\' \'unsafe-inline\'',
-  // Avatars come from GitHub, Google or a URL the user saves.
-  'img-src \'self\' data: blob: https:',
+  // Avatars come from GitHub, Google or a URL the user saves, which can be plain HTTP on a self-hosted instance.
+  'img-src \'self\' data: blob: https: http:',
   'font-src \'self\' data:',
   // Icons missing from the client bundle are fetched from Iconify.
   'connect-src \'self\' https://api.iconify.design https://api2.iconify.design',
@@ -37,7 +37,7 @@ export default defineNitroPlugin((nitroApp) => {
       }
     }
     setResponseHeaders(event, {
-      'Content-Security-Policy-Report-Only': [`script-src 'self' ${[...hashes].join(' ')}`, ...POLICY].join('; '),
+      'Content-Security-Policy': [`script-src 'self' ${[...hashes].join(' ')}`, ...POLICY].join('; '),
       'Reporting-Endpoints': 'csp="/api/csp-report"',
     })
   })

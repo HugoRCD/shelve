@@ -12,7 +12,7 @@ function loggableUrl(value: unknown): string | undefined {
 }
 
 /**
- * Logs what the Content-Security-Policy-Report-Only header would have blocked. `report-uri` sends one
+ * Logs what browsers blocked under the Content-Security-Policy header. `report-uri` sends one
  * `{ "csp-report": … }` object, and `report-to` sends an array of reports with camelCase fields.
  */
 export default defineEventHandler(async (event) => {
@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
 
   for (const report of reports.slice(0, 20)) {
     if (!report || typeof report !== 'object') continue
-    console.warn('[csp] would block', {
+    console.warn('[csp] blocked', {
       directive: String(report.effectiveDirective ?? report['effective-directive'] ?? report['violated-directive'] ?? '').slice(0, 100),
       blocked: loggableUrl(report.blockedURL ?? report['blocked-uri']),
       page: loggableUrl(report.documentURL ?? report['document-uri']),
