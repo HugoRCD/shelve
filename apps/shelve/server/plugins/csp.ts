@@ -9,8 +9,8 @@ const POLICY = [
   'default-src \'self\'',
   // Nuxt Icon and Nuxt UI write `<style>` tags and `style` attributes at runtime, which no hash can cover.
   'style-src \'self\' \'unsafe-inline\'',
-  // Avatars come from GitHub, Google or a URL the user saves.
-  'img-src \'self\' data: blob: https:',
+  // Avatars come from GitHub, Google or a URL the user saves, which can be plain HTTP on a self-hosted instance.
+  'img-src \'self\' data: blob: https: http:',
   'font-src \'self\' data:',
   // Icons missing from the client bundle are fetched from Iconify.
   'connect-src \'self\' https://api.iconify.design https://api2.iconify.design',
