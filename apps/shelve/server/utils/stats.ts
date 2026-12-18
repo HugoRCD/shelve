@@ -1,18 +1,19 @@
 import type { Stats } from '@types'
+import { sql } from 'drizzle-orm'
+import { projects, teams, teamStats, users, variables } from '../db/schema'
 
 export const STATS_CACHE_KEY = 'nitro:functions:stats:latest.json'
 export const STATS_CACHE_REVALIDATE_AFTER = 1000 * 60 * 5 // 5 minutes
 
-export const calculateStats = (data: {
-  users: any[]
-  variables: any[]
-  teams: any[]
-  projects: any[]
-  teamStats: any[]
+export const calculateStats = (totals: {
+  users: number
+  variables: number
+  teams: number
+  projects: number
+  push: number
+  pull: number
 }): Stats => {
-  const nbPush = data.teamStats.reduce((acc, stat) => acc + stat.pushCount, 0)
-  const nbPull = data.teamStats.reduce((acc, stat) => acc + stat.pullCount, 0)
-  const totalActions = nbPush + nbPull
+  const totalActions = totals.push + totals.pull
 
   const MANUAL_PROCESS_TIME = 300
   const SHELVE_PROCESS_TIME = 4
@@ -20,12 +21,12 @@ export const calculateStats = (data: {
   const timeSavedInSeconds = totalActions * TIME_SAVED_PER_ACTION
 
   return {
-    users: { label: 'users', value: data.users.length },
-    variables: { label: 'variables', value: data.variables.length },
-    teams: { label: 'teams', value: data.teams.length },
-    projects: { label: 'projects', value: data.projects.length },
-    push: { label: 'push', value: nbPush },
-    pull: { label: 'pull', value: nbPull },
+    users: { label: 'users', value: totals.users },
+    variables: { label: 'variables', value: totals.variables },
+    teams: { label: 'teams', value: totals.teams },
+    projects: { label: 'projects', value: totals.projects },
+    push: { label: 'push', value: totals.push },
+    pull: { label: 'pull', value: totals.pull },
     savedTime: {
       seconds: timeSavedInSeconds,
       minutes: Math.floor(timeSavedInSeconds / 60),
@@ -35,13 +36,16 @@ export const calculateStats = (data: {
 }
 
 export const getStats = async (): Promise<Stats> => {
-  const [users, variables, teams, projects, teamStats] = await Promise.all([
-    db.query.users.findMany(),
-    db.query.variables.findMany(),
-    db.query.teams.findMany(),
-    db.query.projects.findMany(),
-    db.query.teamStats.findMany()
-  ])
+  // One query on one connection: the database counts the rows and sums the actions, so none are loaded.
+  // An aggregate without GROUP BY returns one row even when `team_stats` is empty.
+  const [totals] = await db.select({
+    users: db.$count(users),
+    variables: db.$count(variables),
+    teams: db.$count(teams),
+    projects: db.$count(projects),
+    push: sql<number>`coalesce(sum(${teamStats.pushCount}), 0)`.mapWith(Number),
+    pull: sql<number>`coalesce(sum(${teamStats.pullCount}), 0)`.mapWith(Number),
+  }).from(teamStats)
 
-  return calculateStats({ users, variables, teams, projects, teamStats })
+  return calculateStats(totals!)
 }
