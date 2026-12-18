@@ -12,9 +12,10 @@ onMounted(() => {
       : `${loadingDots.value }.`
   }, 500) as unknown as number
 
+  // The app refreshes its stats every 5 minutes, and a hidden tab has no one to show them to.
   autoRefreshInterval.value = setInterval(() => {
-    fetchStats()
-  }, 5000) as unknown as number
+    if (document.visibilityState === 'visible') fetchStats()
+  }, 60_000) as unknown as number
 })
 
 onUnmounted(() => {

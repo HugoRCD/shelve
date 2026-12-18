@@ -2,17 +2,8 @@ import { describe, test, expect } from 'vitest'
 import { calculateStats, STATS_CACHE_KEY, STATS_CACHE_REVALIDATE_AFTER } from '../../server/utils/stats'
 
 describe('calculateStats', () => {
-  test('computes correct counts from data arrays', () => {
-    const stats = calculateStats({
-      users: [{}, {}, {}],
-      variables: [{}, {}],
-      teams: [{}],
-      projects: [{}, {}, {}, {}],
-      teamStats: [
-        { pushCount: 10, pullCount: 5 },
-        { pushCount: 20, pullCount: 15 },
-      ],
-    })
+  test('labels each total', () => {
+    const stats = calculateStats({ users: 3, variables: 2, teams: 1, projects: 4, push: 30, pull: 20 })
 
     expect(stats.users).toEqual({ label: 'users', value: 3 })
     expect(stats.variables).toEqual({ label: 'variables', value: 2 })
@@ -23,13 +14,7 @@ describe('calculateStats', () => {
   })
 
   test('calculates saved time correctly', () => {
-    const stats = calculateStats({
-      users: [],
-      variables: [],
-      teams: [],
-      projects: [],
-      teamStats: [{ pushCount: 100, pullCount: 200 },],
-    })
+    const stats = calculateStats({ users: 0, variables: 0, teams: 0, projects: 0, push: 100, pull: 200 })
 
     const totalActions = 300
     const timeSaved = totalActions * (300 - 4)
@@ -40,13 +25,7 @@ describe('calculateStats', () => {
   })
 
   test('handles empty data', () => {
-    const stats = calculateStats({
-      users: [],
-      variables: [],
-      teams: [],
-      projects: [],
-      teamStats: [],
-    })
+    const stats = calculateStats({ users: 0, variables: 0, teams: 0, projects: 0, push: 0, pull: 0 })
 
     expect(stats.users.value).toBe(0)
     expect(stats.variables.value).toBe(0)
@@ -59,14 +38,8 @@ describe('calculateStats', () => {
     expect(stats.savedTime.hours).toBe(0)
   })
 
-  test('handles single team stats', () => {
-    const stats = calculateStats({
-      users: [{}],
-      variables: [{}],
-      teams: [{}],
-      projects: [{}],
-      teamStats: [{ pushCount: 1, pullCount: 0 }],
-    })
+  test('handles a single push', () => {
+    const stats = calculateStats({ users: 1, variables: 1, teams: 1, projects: 1, push: 1, pull: 0 })
 
     expect(stats.push.value).toBe(1)
     expect(stats.pull.value).toBe(0)
