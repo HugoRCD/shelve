@@ -1,5 +1,11 @@
 # @shelve/cli
 
+## 5.3.2
+
+### Patch Changes
+
+- [#830](https://github.com/HugoRCD/shelve/pull/830) [`57f573b`](https://github.com/HugoRCD/shelve/commit/57f573bf0ab57f1fd9767dce5e01d3cbae289717) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The `allowPull` description in `schema.json` now says what it does: it stops `shelve pull` and `shelve sync` from writing an environment's values to the `.env` file, and doesn't stop `shelve run` or the API from reading them.
+
 ## 5.3.1
 
 ### Patch Changes
