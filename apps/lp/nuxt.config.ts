@@ -125,6 +125,10 @@ export default defineNuxtConfig({
     indexable: true,
   },
 
+  // Docus and nuxt-llms already serve llms.txt and the Markdown pages.
+  aiReady: false,
+  skewProtection: false,
+
   css: ['~/assets/css/index.css'],
 
   extends: ['docus', '../base'],
