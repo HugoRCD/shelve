@@ -15,7 +15,7 @@ allowBuilds:
   sharp: true
 
 overrides:
-  magicast: ^0.5.5
+  magicast: ^0.6.0
   'nuxt-build-cache>nanotar': ^0.3.0
 
 minimumReleaseAge: 2880
