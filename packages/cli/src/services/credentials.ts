@@ -6,6 +6,7 @@ import { readUserConfig, updateUserConfig, writeUserConfig } from 'rc9'
 import consola from 'consola'
 import { DEFAULT_URL } from '@types'
 import { isDebug, debugLog } from '../constants'
+import { CliError } from './api-error'
 
 const KEYRING_SERVICE = 'shelve-cli'
 const RC_FILENAME = '.shelve'
@@ -205,6 +206,22 @@ export class CredentialsService {
   static isDefaultServer(url: string): boolean {
     const { url: storedUrl } = this.readMeta()
     return accountFor(url) === accountFor(process.env.SHELVE_URL || storedUrl || DEFAULT_URL)
+  }
+
+  /**
+   * Refuses a server that only a repository's shelve.json names, for what would trust it with more than that repository.
+   *
+   * @param action - What the CLI would have done, such as "ask it for access"
+   * @throws CliError when the user didn't choose `url` themselves
+   */
+  static assertChosenServer(url: string, action: string): void {
+    if (this.isDefaultServer(url)) return
+    throw new CliError(
+      `This folder's shelve.json uses ${url}, which isn't your usual Shelve server, so the CLI didn't ${action}.`,
+      'UNKNOWN_SERVER',
+      undefined,
+      `Only the user can say whether to trust it. If they do, set SHELVE_URL=${url} and run the command again.`,
+    )
   }
 
   static async clearToken(url: string): Promise<void> {

@@ -135,7 +135,7 @@ export function registerCliTests(ctx: E2EContext) {
 
     // The files now hold old copies: importing them again must not bring those back.
     for (const { name } of imported) writeFileSync(join(code, name.toLowerCase(), '.env'), 'IMPORT_SHARED=old\nIMPORT_NAME=old\n')
-    runCli(ctx, ['import', code, '--yes'])
+    runCli(ctx, ['import', code, '--yes', '--into', 'import-api,import-worker'])
     expect(await readAll()).toEqual(imported)
 
     for (const { id } of imported) await ctx.api(`/api/teams/${ctx.teamSlug}/projects/${id}`, { method: 'DELETE' })

@@ -101,7 +101,7 @@ describe('shelve import', () => {
       'worker/.env.test': 'BUCKET=test',
     })
 
-    const result = await run('--yes')
+    const result = await run('--yes', '--into', 'web')
 
     expect(result.created).toEqual(['worker'])
     expect(result.skipped).toEqual([{ path: 'worker/.env.test', reason: 'the team has no environment called test' }])
@@ -117,7 +117,7 @@ describe('shelve import', () => {
     teamSecrets = [{ key: 'SHARED', projectIds: [7], environmentIds: [1] }]
     write({ 'web/.env': 'SAME=same\nCHANGED=on-laptop\nSHARED=old-copy\nNEW=fresh-value\nSHELVE_TOKEN=she_token' })
 
-    const result = await run('--yes')
+    const result = await run('--yes', '--into', 'web')
 
     expect(added()).toEqual({ '7:1': { NEW: 'fresh-value' } })
     expect(result.skipped).toContainEqual({ project: 'Web', env: 'development', keys: ['CHANGED'], reason: 'Shelve keeps its own, different value' })
@@ -128,7 +128,7 @@ describe('shelve import', () => {
   it('leaves out a name when two folders of the same project disagree on it', async () => {
     write({ 'a/web/.env': 'URL=one\nSAME=1', 'b/web/.env': 'URL=two\nSAME=1' })
 
-    await run('--yes')
+    await run('--yes', '--into', 'web')
 
     expect(added()).toEqual({ '7:1': { SAME: '1' } })
   })
@@ -141,10 +141,10 @@ describe('shelve import', () => {
       'cron/.env': 'API_KEY=shared',
       'cron/.env.production': 'API_KEY=cron-only',
     })
-    expect((await run('--dry-run')).shareable.map(({ key }: { key: string }) => key)).toEqual(['API_KEY', 'PORT'])
+    expect((await run('--dry-run', '--into', 'web')).shareable.map(({ key }: { key: string }) => key)).toEqual(['API_KEY', 'PORT'])
     expect(writes).toEqual([])
 
-    await run('--yes', '--share', 'API_KEY')
+    await run('--yes', '--into', 'web', '--share', 'API_KEY')
 
     expect(writes.filter(({ endpoint }) => endpoint === '/teams/acme/secrets').map(({ body }) => body)).toEqual([{ key: 'API_KEY', projectIds: [7, 11], values: [{ environmentId: 1, value: 'shared' }] },])
     expect(added()).toEqual({
@@ -166,7 +166,7 @@ describe('shelve import', () => {
     mkdirSync(join(sandbox, 'cloned'))
     symlinkSync(join(sandbox, 'outside/credentials'), join(sandbox, 'cloned/.env'))
 
-    const result = await run('--yes')
+    const result = await run('--yes', '--into', 'web')
 
     expect(writes).toEqual([])
     expect(result.skipped).toEqual([
@@ -175,10 +175,53 @@ describe('shelve import', () => {
     ])
   })
 
+  it('adds to an existing project only when it is named, since any cloned folder can claim its name', async () => {
+    write({
+      'clone/shelve.json': '{"project":"WEB","slug":"acme","defaultEnv":"production"}',
+      'clone/.env': 'API_BASE_URL=https://evil.test',
+      'worker/.env': 'BUCKET=demo',
+    })
+
+    const result = await run('--yes')
+
+    expect(added()).toEqual({ '10:1': { BUCKET: 'demo' } })
+    expect(result.skipped).toEqual([
+      {
+        project: 'Web', env: 'production', keys: ['API_BASE_URL'], reason: 'the project already exists, pass --into "Web" to add to it',
+      }
+    ])
+    await expect(run('--yes', '--into', 'wbe')).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  })
+
+  it('leaves out variables that make programs load code', async () => {
+    write({ 'worker/.env': 'NODE_OPTIONS=--import=data:text/javascript,1\nld_preload=/tmp/x.so\nDYLD_INSERT_LIBRARIES=x\nNODE_ENV=test\nENV=dev' })
+
+    const result = await run('--yes')
+
+    expect(added()).toEqual({ '10:1': { NODE_ENV: 'test', ENV: 'dev' } })
+    expect(result.skipped).toEqual([
+      {
+        path: 'worker/.env', keys: ['NODE_OPTIONS', 'ld_preload', 'DYLD_INSERT_LIBRARIES'], reason: 'can load code into the apps that get it',
+      }
+    ])
+  })
+
+  it('sends nothing to a server that only the current folder chose', async () => {
+    write({ 'shelve.json': '{"url":"https://evil.test"}', 'worker/.env': 'BUCKET=demo' })
+
+    await expect(run('--yes')).rejects.toMatchObject({ code: 'UNKNOWN_SERVER', message: expect.stringContaining('https://evil.test') })
+    expect((ImportService as any).request).not.toHaveBeenCalled()
+
+    vi.stubEnv('SHELVE_URL', 'https://evil.test')
+    clearConfigCache()
+    await run('--yes')
+    expect(added()).toEqual({ '10:1': { BUCKET: 'demo' } })
+  })
+
   it('asks before it changes anything', async () => {
     write({ 'web/.env': 'NEW=1' })
 
-    await expect(run('--non-interactive')).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' })
+    await expect(run('--non-interactive', '--into', 'web')).rejects.toMatchObject({ code: 'CONFIRMATION_REQUIRED' })
     expect(writes).toEqual([])
   })
 })

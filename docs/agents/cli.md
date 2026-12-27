@@ -57,7 +57,7 @@ Auto non-interactive when:
 | `generate` | `--type env-example \| eslint` |
 | `init` | `--cwd` |
 | `request [names…]` | `--env` |
-| `import [dir]` | `--slug`, `--env`, `--share`, `--dry-run`, `--yes` |
+| `import [dir]` | `--slug`, `--env`, `--into`, `--share`, `--dry-run`, `--yes` |
 | `run` | `--env`, `--template`, `--offline`, `--no-cache`, `--cache-ttl`, `--watch`, `--restart-on-change` |
 
 ## JSON output (no secret values)

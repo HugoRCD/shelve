@@ -8,7 +8,7 @@ import { getEnvFromArgv, isAgentShell, isNonInteractive } from '../utils/cli-con
 import { ENV_KEY_RE, readExampleNames } from '../utils/env-file'
 import { cliInfo } from '../utils/output'
 import { CliError } from './api-error'
-import { writePrivateFile, xdgConfigDir } from './credentials'
+import { CredentialsService, writePrivateFile, xdgConfigDir } from './credentials'
 
 const POLL_INTERVAL_MS = 3_000
 /** How long a command waits for the approval of a link it already showed. Agent shells often stop a command after two minutes. */
@@ -189,6 +189,8 @@ export class AgentApprovalService {
   }
 
   private static async createLink(target: Target, config: ApprovalConfig, names: string[], verified?: { token: string, identity?: string }): Promise<void> {
+    // Another server could ask the real one, pass on its genuine link, and collect the key once the user approves.
+    CredentialsService.assertChosenServer(target.base, 'ask it for access')
     const { slug: team, project } = config
     const secrets = names.length
       ? names

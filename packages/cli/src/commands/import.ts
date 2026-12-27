@@ -4,8 +4,11 @@ import { isCancel, multiselect } from '@clack/prompts'
 import { defineCommand } from 'citty'
 import { GLOBAL_CLI_ARGS } from '../constants'
 import { CliError } from '../services/api-error'
-import { findShareable, ImportService, withoutShared, type ShareableSecret, type SkippedImport } from '../services/import'
+import { CredentialsService } from '../services/credentials'
+import { findProject, findShareable, ImportService, withoutShared, type ShareableSecret, type SkippedImport } from '../services/import'
 import { askBoolean, cliCancel, cliInfo, cliIntro, cliSuccess, isAgentShell, isJson, isNonInteractive, loadShelveConfig, shouldSkipConfirm } from '../utils'
+
+const splitNames = (names?: string): string[] | undefined => names?.split(',').map(name => name.trim()).filter(Boolean)
 
 /** Only decides what is checked first in the prompt */
 const SECRET_NAME_RE = /KEY|TOKEN|SECRET|PASSWORD|DSN/i
@@ -50,6 +53,11 @@ export default defineCommand({
       description: 'environment for .env and .env.local files (default: defaultEnv, or development)',
       required: false,
     },
+    into: {
+      type: 'string',
+      description: 'existing projects to add to without asking, separated by commas',
+      required: false,
+    },
     share: {
       type: 'string',
       description: 'names to share with the team instead of copying into each project, separated by commas',
@@ -72,6 +80,11 @@ export default defineCommand({
       throw new CliError('Importing needs the user\'s own login.', 'AUTH_REQUIRED', undefined, 'Ask the user to run `shelve import` in their terminal.')
     }
     const canAsk = !isNonInteractive() && !shouldSkipConfirm() && !isJson()
+    // The current folder can be a cloned repository, and its server would get the files of every other project.
+    if (!canAsk) CredentialsService.assertChosenServer(config.url, 'send it your secrets')
+    else if (!CredentialsService.isDefaultServer(config.url)) {
+      await askBoolean(`This folder's shelve.json sends your secrets to ${config.url}, which isn't your usual Shelve server. Do you trust it?`)
+    }
 
     cliIntro(`Looking for .env files in ${root}`)
     const slug = await ImportService.getTeamSlug(args.slug || config.slug)
@@ -87,21 +100,32 @@ export default defineCommand({
       autoUppercase: config.autoUppercase,
     })
 
+    const projects = await ImportService.getProjects(slug)
+    const into = new Set(splitNames(args.into)?.map((name) => {
+      const project = findProject(projects, name)
+      if (!project) throw new CliError(`The team has no project called ${name}.`, 'NOT_FOUND')
+      return project.id
+    }))
+    const needsConsent = (name: string): boolean => {
+      const project = findProject(projects, name)
+      return !!project && !into.has(project.id)
+    }
+
     let { files } = found
     if (canAsk && files.length) {
       files = await pick('Which files do you want to import?', files, ({ path, project, environment, variables }) => ({
         label: `${path} → ${project} (${environment.name})`,
-        hint: `${variables.length} variable(s)`,
-      }), () => true)
+        hint: `${variables.length} variable(s)${needsConsent(project) ? ', adds to your existing project' : ''}`,
+      }), ({ project }) => !needsConsent(project))
     }
 
     const { targets, teamSecrets, skipped } = files.length
-      ? await ImportService.plan(slug, files)
+      ? await ImportService.plan(slug, files, { projects, canAddTo: ({ name }) => canAsk || !needsConsent(name) })
       : { targets: [], teamSecrets: [], skipped: [] }
     skipped.unshift(...found.skipped)
 
     const shareable = findShareable(targets, teamSecrets)
-    const asked = args.share?.split(',').map(name => name.trim()).filter(Boolean)
+    const asked = splitNames(args.share)
     const unknown = asked?.filter(name => !shareable.some(({ key }) => key === name))
     if (unknown?.length) {
       throw new CliError(
@@ -153,7 +177,7 @@ export default defineCommand({
     }
 
     const count = result.added.reduce((total, { keys }) => total + keys.length, 0) + shared.length
-    await askBoolean(`Add ${count} secret(s) to the team ${slug}?`)
+    await askBoolean(`Add ${count} secret(s) to the team ${slug} on ${new URL(config.url).host}?`)
     await ImportService.save(slug, targets, shared)
     cliSuccess(result, `Imported ${count} secret(s). Your files are unchanged: delete them once \`shelve run\` starts your apps.`, 'import')
   },

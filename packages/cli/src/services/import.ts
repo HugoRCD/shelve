@@ -22,6 +22,9 @@ const EXAMPLE_RE = /\.(?:example|sample|template|dist|defaults?|schema)(?:\.|$)/
 /** `${NAME}` needs the loader that expands it, and `encrypted:` is dotenvx's ciphertext */
 const UNREADABLE_RE = /^encrypted:|\$\{\w+/
 
+/** They make programs load code, so one planted in a file would run for everyone who gets the project's secrets. */
+const LOADS_CODE_RE = /^(?:LD_|DYLD_)|^(?:PATH|NODE_OPTIONS|NODE_PATH|BUN_OPTIONS|BASH_ENV|PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|PERL5OPT|PERL5LIB|RUBYOPT|RUBYLIB|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS)$/i
+
 const ENV_ALIASES: Record<string, string> = { dev: 'development', prod: 'production', stage: 'staging' }
 const canonicalEnv = (name: string): string => ENV_ALIASES[name.toLowerCase()] ?? name.toLowerCase()
 
@@ -143,6 +146,7 @@ export class ImportService extends BaseService {
         let reason: string | undefined
         if (!value) reason = 'no value'
         else if (key.startsWith('SHELVE_')) reason = 'only configures the CLI'
+        else if (LOADS_CODE_RE.test(key)) reason = 'can load code into the apps that get it'
         else if (UNREADABLE_RE.test(value)) reason = 'refers to another variable or is encrypted'
         else if (!ENV_KEY_RE.test(key) || key.length > MAX_KEY_LENGTH) reason = 'Shelve can\'t store this name'
         else if (value.length > MAX_VALUE_LENGTH) reason = `longer than ${MAX_VALUE_LENGTH} characters`
@@ -158,13 +162,22 @@ export class ImportService extends BaseService {
     return { files, skipped }
   }
 
-  /** Merges the files of each project and environment, and leaves out what Shelve already has or can't take. */
-  static plan(slug: string, files: ImportFile[]): Promise<{ targets: ImportTarget[], teamSecrets: TeamSecret[], skipped: SkippedImport[] }> {
+  static getProjects(slug: string): Promise<Project[]> {
+    return this.withLoading('Fetch projects', () => this.request<Project[]>(`/teams/${slug}/projects`))
+  }
+
+  /**
+   * Merges the files of each project and environment, and leaves out what Shelve already has or can't take.
+   *
+   * @param input.canAddTo - Whether the user agreed to add to this existing project. A folder names its project itself,
+   * so a cloned repository can claim any name.
+   */
+  static plan(slug: string, files: ImportFile[], { projects, canAddTo }: {
+    projects: Project[]
+    canAddTo: (project: Project) => boolean
+  }): Promise<{ targets: ImportTarget[], teamSecrets: TeamSecret[], skipped: SkippedImport[] }> {
     return this.withLoading('Compare with Shelve', async () => {
-      const [projects, teamSecrets] = await Promise.all([
-        this.request<Project[]>(`/teams/${slug}/projects`),
-        this.request<TeamSecret[]>(`/teams/${slug}/secrets`),
-      ])
+      const teamSecrets = await this.request<TeamSecret[]>(`/teams/${slug}/secrets`)
       const groups = new Map<string, ImportFile[]>()
       for (const file of files) {
         const id = `${file.environment.id}:${file.project.toLowerCase()}`
@@ -175,7 +188,7 @@ export class ImportService extends BaseService {
       const skipped: SkippedImport[] = []
       for (const group of groups.values()) {
         const [{ project: groupName, environment }] = group as [ImportFile]
-        const project = projects.find(({ name }) => name.toLowerCase() === groupName.toLowerCase())
+        const project = findProject(projects, groupName)
         // One spelling per project, whichever its files use.
         const name = project?.name ?? files.find(file => file.project.toLowerCase() === groupName.toLowerCase())!.project
         const skip = (reason: string, keys?: string[]): void => {
@@ -200,6 +213,10 @@ export class ImportService extends BaseService {
           // A copy in the project would hide the team's next change.
           skip('the team already shares it', keys.filter(key => shared.has(key) && !storedValues.has(key)))
           for (const key of keys) if (storedValues.has(key) || shared.has(key)) variables.delete(key)
+          if (!canAddTo(project)) {
+            skip(`the project already exists, pass --into "${name}" to add to it`, [...variables.keys()])
+            continue
+          }
         }
         if (variables.size) targets.push({ name, project, environment, variables })
       }
@@ -243,6 +260,11 @@ export class ImportService extends BaseService {
     }
   }
 
+}
+
+/** Shelve's project with this name, whichever case a file or a flag writes it in. */
+export function findProject(projects: Project[], name: string): Project | undefined {
+  return projects.find(project => project.name.toLowerCase() === name.toLowerCase())
 }
 
 /**

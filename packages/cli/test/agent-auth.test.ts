@@ -206,6 +206,7 @@ describe('asking for approval', () => {
   beforeEach(() => {
     process.env.AI_AGENT = 'my-agent'
     process.env.SHELVE_DEFAULT_ENV = 'development'
+    process.env.SHELVE_URL = base
     link = (): Answer =>
       ({ status: 200, body: { device_code: `code-${asked.length}`, verification_uri: `https://shelve.test/${asked.length}`, number: 73 } })
   })
@@ -230,6 +231,15 @@ describe('asking for approval', () => {
     expect(await loadConfig()).toMatchObject({ token: 'approved-key' })
     expect(asked).toHaveLength(1)
     expect(statSync(join(sandbox, '.config', '.shelve-agent.json')).mode & 0o777).toBe(0o600)
+  })
+
+  it('never asks a server that only the repository chose, which could pass on a link of its own', async () => {
+    delete process.env.SHELVE_URL
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'UNKNOWN_SERVER', message: expect.stringContaining(base) })
+    const services = await import('../src/services')
+    const { loadShelveConfig } = await import('../src/utils/config')
+    await expect(services.AgentApprovalService.requestSecrets(await loadShelveConfig(), ['STRIPE_KEY'])).rejects.toMatchObject({ code: 'UNKNOWN_SERVER' })
+    expect(asked).toEqual([])
   })
 
   it('asks again for another environment, and once the link has expired', async () => {
