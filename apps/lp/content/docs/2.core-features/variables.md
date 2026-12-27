@@ -5,6 +5,8 @@ description: Learn more about variables in Shelve
 
 Variables are key-value pairs that store environment configurations and secrets. You can create variables for different environments like development, staging, production or even custom environments. Understanding how to effectively manage these variables is crucial for maintaining a secure and efficient development workflow.
 
+A variable belongs to one project. To share a value between projects or keep one for yourself, see [Team and personal secrets](/docs/core-features/shared-secrets).
+
 ## Creating Variables
 
 ### Variables Form

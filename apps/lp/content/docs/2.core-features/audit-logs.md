@@ -12,8 +12,9 @@ Among others:
 - `team.update`, `team.member.invite`, `team.member.update`, `team.member.remove`
 - `team.invitation.accept`, `team.invitation.cancel`
 - `project.create`, `project.update` (including sync policy changes), `project.delete`
-- `environment.create`, `environment.update`, `environment.delete`
+- `environment.create`, `environment.update`, `environment.delete`, `environment.review` (an admin confirmed that the unmarked environments aren't production)
 - `variables.read` (from the app and the CLI), `variables.create`, `variables.update`, `variables.delete`
+- `secret.create`, `secret.update`, `secret.delete` (a secret the team shares between projects)
 - `token.create`, `token.delete`, `token.revoke` (an owner revoked a member's API key for the team)
 
 Every entry stores the actor, IP, user agent, resource type/id, and a metadata JSON blob. The API enriches each row with human-readable labels — project and environment names, API key prefix, user display name — so clients do not need extra lookups.

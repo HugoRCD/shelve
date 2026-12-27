@@ -27,6 +27,8 @@ shelve request STRIPE_SECRET_KEY
 
 Show the link and the number, then run the same command again. It prints which names are still missing. Never pass a value, and never ask the user to paste one into the chat. Ask only for names the app needs. Keep `.env.example` up to date with new names, without real values.
 
+The user chooses who can use each secret: the project, the team, or only them. `shelve run` passes all three. `shelve pull` only writes the project's own, so a secret that is missing from a pulled `.env` can still exist.
+
 In GitHub Actions the job needs `permissions: id-token: write`. In Devin, the blueprint needs the `setup-devin-oidc` action. In code on Vercel, such as an Eve tool, use `getSecrets` from `@shelve/cli/vercel`.
 
 Docs: https://shelve.cloud/docs/core-features/trusted-agents

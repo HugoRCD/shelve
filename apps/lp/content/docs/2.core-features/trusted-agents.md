@@ -29,9 +29,11 @@ Shelve can't check the name of an unverified agent, so it asks again when the 24
 
 ## Add missing secrets
 
-When the project has a `.env.example`, the link also lists the names in it that Shelve doesn't have yet. For each one, enter a value, or choose **Reuse from** to copy it from another project of the team. Leave a field empty when the app doesn't need it.
+When the project has a `.env.example`, the link also lists the names in it that Shelve doesn't have yet. For each one, enter a value and choose who can use it: this project, the team, or only you. Leave a field empty when the app doesn't need it.
 
-Shelve saves the values when you pick the number, so they never go through your conversation with the agent. You see where a value comes from, but not the value itself. Reuse only offers projects that have the secret in the same environment. The copy is separate, so a later change in one project doesn't reach the other.
+With **Reuse**, you don't enter a value. You can use your own secret or the team's, or copy it from another project. See [Team and personal secrets](/docs/core-features/shared-secrets).
+
+Shelve saves the values when you pick the number, so they never go through your conversation with the agent. You see where a value comes from, but not the value itself. Reuse only offers projects that have the secret in the same environment. A copy is separate, so a later change in one project doesn't reach the other. A team secret stays linked.
 
 An agent can also ask for a secret later, for example after it adds a new integration:
 
@@ -127,7 +129,8 @@ The first call fails and prints the identity to trust. Each call reads the curre
 
 ## What an agent can do
 
-- It reads variables in the environments you approved. Any other environment, project or write is refused with `403`.
+- It reads variables and team secrets in the environments you approved. Any other environment, project or write is refused with `403`.
+- It reads your personal secrets only when you pick them on the approval page, or allow them [in your Amp threads](/docs/core-features/shared-secrets#use-them-in-agents).
 - The code it runs can read those values. Give agents development secrets, not production ones.
 - Its key acts as the member who approved it. When that member leaves the team, the agent loses access. For a trusted agent, another admin must remove it and trust it again.
 
@@ -139,6 +142,6 @@ The CLI uses `SHELVE_TOKEN` first, then a key stored by `shelve login`, then a k
 
 The identity names your Shelve server, so another server can't reuse it. A trusted agent's key stays in memory. A key approved from a link is stored in `~/.config/.shelve-agent.json`, which only the agent's user can read. The CLI doesn't write its offline cache for either.
 
-[Audit logs](/docs/core-features/audit-logs) record an approval as `token.create`, the secrets added with it as `variables.create`, and a trusted agent's login as `agent.login`. Entries of a verified agent show its thread, session, or run.
+[Audit logs](/docs/core-features/audit-logs) record an approval as `token.create`, the secrets added with it as `variables.create` or `secret.create`, and a trusted agent's login as `agent.login`. Entries of a verified agent show its thread, session, or run.
 
 On a self-hosted instance, the `url` the CLI uses must match [`NUXT_PUBLIC_APP_URL`](/docs/self-hosting/environment-variables). The server must also reach the platform that signs the identity: `ampcode.com`, `api.cursor.com`, `app.devin.ai`, `token.actions.githubusercontent.com`, or `oidc.vercel.com`.
