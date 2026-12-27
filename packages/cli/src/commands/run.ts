@@ -226,6 +226,8 @@ function buildEnv(
   envName: string
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
+  // The command needs the project's secrets, not the key that reads them.
+  delete env.SHELVE_TOKEN
 
   if (!template) {
     for (const { key, value } of variables) env[key] = value
