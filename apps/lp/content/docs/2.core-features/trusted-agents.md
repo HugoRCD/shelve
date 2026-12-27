@@ -12,7 +12,7 @@ shelve run -- pnpm dev
 
 ## Trust an agent
 
-1. Commit a `shelve.json` with your team `slug` and `project`, or set `SHELVE_TEAM_SLUG` and `SHELVE_PROJECT` in the agent.
+1. Commit a [`shelve.json`](/docs/cli#configuration) with your team `slug`, `project` and the `defaultEnv` the agent uses.
 2. Run `npx @shelve/cli doctor` inside the agent. It prints the agent's identity.
 3. In Shelve, open **Team → Agents → Trust an agent**. Paste the identity, then pick the project and the environments it may read.
 

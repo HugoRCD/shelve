@@ -20,14 +20,19 @@ const columns: TableColumn<TrustedAgent>[] = [
 const agents = ref<TrustedAgent[]>([])
 const loading = ref(false)
 
+let latestFetch = 0
+
 async function fetchAgents() {
+  const fetchId = ++latestFetch
   loading.value = true
   try {
-    [agents.value] = await Promise.all([$fetch<TrustedAgent[]>(`/api/teams/${teamSlug}/agents`), fetchScopeLabels()])
+    const [list] = await Promise.all([$fetch<TrustedAgent[]>(`/api/teams/${teamSlug}/agents`), fetchScopeLabels()])
+    // Each change refreshes after it commits, so only the newest refresh is sure to show them all.
+    if (fetchId === latestFetch) agents.value = list
   } catch {
     toast.error('Failed to fetch trusted agents')
   }
-  loading.value = false
+  if (fetchId === latestFetch) loading.value = false
 }
 
 const platform = (identity: string) => identity.startsWith('cursor:') ? 'Cursor' : 'Amp'
@@ -42,7 +47,11 @@ function remove(agent: TrustedAgent) {
     danger: true,
     onSuccess() {
       toast.promise(
-        $fetch(`/api/teams/${teamSlug}/agents/${agent.id}`, { method: 'DELETE' }).then(fetchAgents),
+        $fetch(`/api/teams/${teamSlug}/agents/${agent.id}`, { method: 'DELETE' }).then(() => {
+          // Drops the row even when the refresh fails, so nobody removes the agent twice.
+          agents.value = agents.value.filter(({ id }) => id !== agent.id)
+          return fetchAgents()
+        }),
         {
           loading: 'Removing agent...',
           success: 'Agent removed',
