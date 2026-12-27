@@ -178,7 +178,7 @@ function cliTokenName(clientMeta?: CliDeviceClientMeta | null): string {
   return name.slice(0, 25)
 }
 
-export async function approveDeviceAuth(event: H3Event, user: User, userCode: string) {
+export async function approveDeviceAuth(event: H3Event, user: User, userCode: string, scopes: ApiKeyScopes) {
   await expireStaleRequests()
   const row = await findByUserCode(userCode)
   if (!row || row.status !== 'pending') {
@@ -188,7 +188,6 @@ export async function approveDeviceAuth(event: H3Event, user: User, userCode: st
 
   const { key, start, hashedKey } = await generateApiKey()
   const expiresAt = new Date(Date.now() + CLI_TOKEN_EXPIRES_SECONDS * 1000)
-  const scopes: ApiKeyScopes = { permissions: ['read', 'write'] }
 
   const [created] = await db.insert(schema.apiKeys)
     .values({

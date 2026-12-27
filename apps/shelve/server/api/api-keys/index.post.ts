@@ -1,21 +1,15 @@
 import { z } from 'zod'
 import type { ApiKeyWithSecret } from '@types'
+import { apiKeyScopesSchema } from '~~/server/db/zod'
 
 const cidrSchema = z.string().regex(
   /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\/(?:3[0-2]|[12]?\d))$|^(?:[A-Fa-f0-9:]+)\/(?:12[0-8]|1[01]\d|[1-9]?\d)$/,
   'Invalid CIDR notation'
 )
 
-const scopesSchema = z.object({
-  teamIds: z.array(z.number().int().positive()).optional(),
-  projectIds: z.array(z.number().int().positive()).optional(),
-  environmentIds: z.array(z.number().int().positive()).optional(),
-  permissions: z.array(z.enum(['read', 'write'])).min(1),
-}).optional()
-
 const bodySchema = z.object({
   name: z.string({ error: 'Cannot create API key without name' }).min(3).max(25).trim(),
-  scopes: scopesSchema,
+  scopes: apiKeyScopesSchema.optional(),
   expiresIn: z.number().int().positive().nullable().optional(),
   allowedCidrs: z.array(cidrSchema).optional(),
 })
