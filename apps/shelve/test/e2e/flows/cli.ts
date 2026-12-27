@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, readFileSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -106,5 +106,40 @@ export function registerCliTests(ctx: E2EContext) {
 
     const content = readFileSync(join(ctx.cliTmpDir!, '.env'), 'utf-8')
     expect(content).toContain('CLI_E2E=hello-from-push')
+  })
+
+  test('CLI import creates projects, shares a secret between them, and changes nothing the second time', async () => {
+    const code = mkdtempSync(join(tmpdir(), 'shelve-import-e2e-'))
+    for (const name of ['import-api', 'import-worker']) {
+      mkdirSync(join(code, name))
+      writeFileSync(join(code, name, '.env'), `IMPORT_SHARED=shared-value\nIMPORT_NAME=${name}\n`)
+    }
+
+    const readAll = async () => {
+      const projects = (await ctx.api<{ id: number; name: string }[]>(`/api/teams/${ctx.teamSlug}/projects`)).filter(({ name }) => name.startsWith('Import-'))
+      const [environment] = (await ctx.api<{ id: number; name: string }[]>(`/api/teams/${ctx.teamSlug}/environments`)).filter(({ name }) => name === 'development')
+      return Promise.all(projects.map(async ({ id, name }) => ({
+        id,
+        name,
+        variables: await ctx.api<{ key: string; value: string; sharedBy?: string }[]>(`/api/teams/${ctx.teamSlug}/projects/${id}/variables/env/${environment!.id}?shared=true`),
+      })))
+    }
+
+    runCli(ctx, ['import', code, '--yes', '--share', 'IMPORT_SHARED'])
+    const imported = await readAll()
+    expect(imported.map(({ name }) => name).sort()).toEqual(['Import-api', 'Import-worker'])
+    for (const { name, variables } of imported) {
+      expect(variables).toContainEqual(expect.objectContaining({ key: 'IMPORT_NAME', value: name.toLowerCase() }))
+      expect(variables).toContainEqual({ key: 'IMPORT_SHARED', value: 'shared-value', sharedBy: 'team' })
+    }
+
+    // The files now hold old copies: importing them again must not bring those back.
+    for (const { name } of imported) writeFileSync(join(code, name.toLowerCase(), '.env'), 'IMPORT_SHARED=old\nIMPORT_NAME=old\n')
+    runCli(ctx, ['import', code, '--yes'])
+    expect(await readAll()).toEqual(imported)
+
+    for (const { id } of imported) await ctx.api(`/api/teams/${ctx.teamSlug}/projects/${id}`, { method: 'DELETE' })
+    const secrets = await ctx.api<{ id: number; key: string }[]>(`/api/teams/${ctx.teamSlug}/secrets`)
+    await ctx.api(`/api/teams/${ctx.teamSlug}/secrets/${secrets.find(({ key }) => key === 'IMPORT_SHARED')!.id}`, { method: 'DELETE' })
   })
 }

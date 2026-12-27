@@ -56,11 +56,12 @@ See [CLI agents & automation](https://shelve.cloud/docs/cli/agents-automation) o
 ```bash
 Shelve CLI (shelve v5)
 
-USAGE shelve run|push|pull|login|logout|me|init|create|config|generate|upgrade|doctor
+USAGE shelve run|import|push|pull|login|logout|me|init|create|config|generate|upgrade|doctor
 
 COMMANDS
 
        run    Inject secrets into a child process (no .env on disk)
+    import    Find the .env files in a folder and add what Shelve lacks
       push    Push variables for specified environment to Shelve
       pull    Pull variables for specified environment from Shelve
      login    Login to Shelve
