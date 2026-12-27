@@ -11,7 +11,7 @@ export type AgentRequest = {
   choices: number[]
 }
 
-const props = defineProps<{ request: AgentRequest; hostname?: string; userCode: string }>()
+const props = defineProps<{ request: AgentRequest; hostname?: string; userCode: string; sameNetwork: boolean }>()
 const emits = defineEmits<{ allowed: []; denied: [] }>()
 
 const { user } = useAuth()
@@ -29,7 +29,7 @@ const audiences: Record<Audience, { short: string; label: string; icon: string }
 }
 
 const { data: needs, refresh: refreshNeeds } = useFetch('/api/auth/device/secrets', { query: { user_code: props.userCode } })
-const missing = computed(() => needs.value?.secrets.filter(({ exists }) => !exists) ?? [])
+const missing = computed(() => !needs.value?.canApprove ? [] : needs.value.secrets.filter(({ exists }) => !exists))
 const existing = computed(() => needs.value?.secrets.filter(({ exists }) => exists).map(({ key }) => key) ?? [])
 
 // Nothing is picked for the approver: reusing a value hands the agent another project's secret.
@@ -249,13 +249,19 @@ async function deny() {
         <p v-if="status === 'success' && !team" class="text-sm text-muted">
           You're not a member of this team, so you can't let the agent in. Send the link to someone who is.
         </p>
+        <p v-else-if="needs && !needs.canApprove" class="text-sm text-muted">
+          This environment is marked as production, so only a team admin can let the agent in. Send them the link and the number.
+        </p>
         <div v-else class="space-y-3">
           <div class="space-y-1">
             <h2 class="text-sm font-medium">
               Which number does your agent show?
             </h2>
             <p class="text-sm text-muted">
-              Picking it {{ missing.length && needs?.writable ? 'saves the values you added and ' : '' }}lets the agent read this environment for 24 hours. If someone else sent you the number, refuse.
+              Picking it {{ missing.length && needs?.writable ? 'saves the values you added and ' : '' }}lets the agent read this environment for 24 hours. {{ needs?.production ? 'If a teammate sent you the number, check that it\'s their agent.' : 'If someone else sent you the number, refuse.' }}
+            </p>
+            <p v-if="!sameNetwork" class="text-sm text-warning">
+              This request comes from another network. That's normal for an agent in the cloud, but not for one on this computer.
             </p>
           </div>
           <div class="grid grid-cols-3 gap-3">

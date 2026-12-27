@@ -12,6 +12,8 @@ type SecretsTarget = {
   team: Pick<Team, 'id'>
   project: Pick<Project, 'id' | 'name'> & { syncPolicy: ShelveSyncConfig | null }
   environment: Pick<Environment, 'id' | 'name' | 'isProduction'>
+  /** Whether the approver may change the team's secrets, and not only add some. */
+  isAdmin: boolean
 }
 
 /**
@@ -48,7 +50,7 @@ function findValues({ team, environment }: SecretsTarget, names: string[]) {
 
 /** Everything the target's project, team and approver have for `names`. */
 async function lookUp(target: SecretsTarget, names: string[]) {
-  const { user, team, project, environment } = target
+  const { user, team, project, environment, isAdmin } = target
   const values = names.length ? await findValues(target, names) : []
   const teamSecrets = (await listTeamSecrets(team.id)).filter(({ key }) => names.includes(key))
   const personal = allowsPersonalSecrets(environment, project.syncPolicy)
@@ -71,7 +73,7 @@ async function lookUp(target: SecretsTarget, names: string[]) {
         sources: [
           ...(own.includes(key) ? [{ from: 'you' as const }] : []),
           // Linking brings the secret's other environments too, so a project that protects one of them can't be linked here.
-          ...(shared && !shared.environmentIds.some(isProtected) ? [{ from: 'team' as const }] : []),
+          ...(isAdmin && shared && !shared.environmentIds.some(isProtected) ? [{ from: 'team' as const }] : []),
           ...found.map(({ projectId, projectName }) => ({ projectId, projectName })),
         ],
       }
@@ -101,7 +103,7 @@ export async function describeSecrets(target: SecretsTarget, names: string[]) {
  */
 export async function saveSecrets(event: H3Event, target: SecretsTarget, requested: string[], inputs: SecretInput[]): Promise<string[]> {
   if (!inputs.length) return []
-  const { user, team, project, environment } = target
+  const { user, team, project, environment, isAdmin } = target
   const unknown = inputs.filter(({ key }) => !requested.includes(key))
   if (unknown.length) throw createError({ statusCode: 400, statusMessage: `The agent didn't ask for ${unknown.map(({ key }) => key).join(', ')}` })
   await assertPushAllowedForEnvironmentIds([environment.id], team.id, project.id)
@@ -110,6 +112,13 @@ export async function saveSecrets(event: H3Event, target: SecretsTarget, request
   const existing = inputs.filter(({ key }) => describe(key).exists)
   if (existing.length) {
     throw createError({ statusCode: 409, statusMessage: `${existing.map(({ key }) => key).join(', ')} already has a value` })
+  }
+
+  // Like in Team → Secrets: linking a secret to one more project, or giving it a value here, changes it.
+  const changed = inputs.filter(input => (('from' in input && input.from === 'team') || ('for' in input && input.for === 'team'))
+    && teamSecrets.some(({ key }) => key === input.key))
+  if (changed.length && !isAdmin) {
+    throw createError({ statusCode: 403, statusMessage: `Only a team admin can change the team's ${changed.map(({ key }) => key).join(', ')}` })
   }
 
   // Everything that can be refused is checked before the first write.

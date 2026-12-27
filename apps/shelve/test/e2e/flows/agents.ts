@@ -303,6 +303,28 @@ export function registerAgentTests(ctx: E2EContext) {
     expect((await readWith(key, 0)).status).toBe(401)
   })
 
+  test('only an admin can let an agent into an environment marked as production', async () => {
+    const mate = await joinTeam('e2e-mate')
+    const { body: asked } = await ask({ environment: 'production', secrets: ['FROM_MEMBER'] })
+    const canApprove = async (api = ctx.api) => (await api<{ canApprove: boolean }>(`/api/auth/device/secrets?user_code=${asked.user_code}`)).canApprove
+    expect([await canApprove(mate.api), await canApprove()]).toEqual([false, true])
+
+    await expect(mate.api('/api/auth/device/allow', {
+      method: 'POST', body: { user_code: asked.user_code, number: asked.number, secrets: [{ key: 'FROM_MEMBER', value: 'x' }] },
+    })).rejects.toMatchObject({ statusCode: 403 })
+    // Nothing was saved, and the member can still send the link to an admin.
+    const production = (await ctx.api<Environment[]>(`/api/teams/${ctx.teamSlug}/environments`)).find(({ name }) => name === 'production')!.id
+    expect(await ctx.api<unknown[]>(variablesPath(production))).not.toContainEqual(expect.objectContaining({ key: 'FROM_MEMBER' }))
+    expect((await collect(asked.device_code)).body).toEqual({ status: 'pending' })
+    await allow(asked.user_code, asked.number)
+    const { body: { access_token: key } } = await collect(asked.device_code)
+    expect((await request(variablesPath(production), key)).status).toBe(200)
+
+    const { body: elsewhere } = await ask()
+    await allow(elsewhere.user_code, elsewhere.number, false, mate.api)
+    expect((await collect(elsewhere.device_code)).status).toBe(200)
+  })
+
   describe('the missing secrets of an agent\'s request', () => {
     let shopId: number
     const needs = (userCode: string, api = ctx.api) => api<{ writable: boolean, trusted: boolean, secrets: unknown[] }>(`/api/auth/device/secrets?user_code=${userCode}`)
@@ -322,6 +344,8 @@ export function registerAgentTests(ctx: E2EContext) {
 
       const { body: asked } = await ask({ secrets: ['HAS_IT', 'SHARED_KEY', 'OTHER_ENV_KEY'] })
       expect(await needs(asked.user_code)).toEqual({
+        canApprove: true,
+        production: false,
         writable: true,
         personal: true,
         kept: [],
@@ -422,6 +446,10 @@ export function registerAgentTests(ctx: E2EContext) {
         { key: 'TEAM_SAVED', from: 'team' },
       ])
       const { body: { access_token: key } } = await collect(asked.device_code)
+      // Admins read the audit log, and a teammate's own secrets are none of their business.
+      const { logs } = await ctx.api<AuditLogResponse>(`/api/teams/${ctx.teamSlug}/audit-logs?action=token.create&limit=100`)
+      expect(logs[0]?.metadata).toMatchObject({ source: 'agent-approval', scopes: { environmentIds: [ctx.environmentIds[0]] } })
+      expect(JSON.stringify(logs)).not.toContain('OWN_')
       const expected = { OWN_TYPED: 'typed-mine', OWN_SAVED: 'mine', TEAM_TYPED: 'typed-ours', TEAM_SAVED: 'ours' }
       const shared = await sharedWith(key)
       expect(shared).toMatchObject(expected)
@@ -445,6 +473,32 @@ export function registerAgentTests(ctx: E2EContext) {
       // A person's own login reads all of their secrets. An agent can't inherit that.
       const { body: withLogin } = await ask({ secrets: [] }, await loginKey())
       expect(await needs(withLogin.user_code)).toMatchObject({ kept: [] })
+    })
+
+    test('a member can share a new secret from the page, but only an admin can link or extend one', async () => {
+      const [here, elsewhere] = ctx.environmentIds as [number, number]
+      const share = (key: string, environmentId: number) => ctx.api(`/api/teams/${ctx.teamSlug}/secrets`, {
+        method: 'POST', body: { key, projectIds: [shopId], values: [{ environmentId, value: 'admins' }] },
+      })
+      await share('ADMIN_LINK', here)
+      await share('ADMIN_EXTEND', elsewhere)
+      const mate = await joinTeam('e2e-mate')
+      const { body: asked } = await ask({ secrets: ['ADMIN_LINK', 'ADMIN_EXTEND', 'MEMBER_NEW'] })
+      expect((await needs(asked.user_code, mate.api)).secrets).toContainEqual({ key: 'ADMIN_LINK', exists: false, sources: [] })
+      expect((await needs(asked.user_code)).secrets).toContainEqual({ key: 'ADMIN_LINK', exists: false, sources: [{ from: 'team' }] })
+
+      const link = { key: 'ADMIN_LINK', from: 'team' }
+      const extend = { key: 'ADMIN_EXTEND', value: 'members', for: 'team' }
+      const add = { key: 'MEMBER_NEW', value: 'new', for: 'team' }
+      for (const change of [link, extend]) await expect(fill(asked, [add, change], mate.api)).rejects.toMatchObject({ statusCode: 403 })
+      await fill(asked, [add], mate.api)
+      const read = await sharedWith((await collect(asked.device_code)).body.access_token)
+      expect(read).toMatchObject({ MEMBER_NEW: 'new' })
+      expect(Object.keys(read)).not.toEqual(expect.arrayContaining(['ADMIN_LINK']))
+
+      const { body: byAdmin } = await ask({ secrets: ['ADMIN_LINK', 'ADMIN_EXTEND'] })
+      await fill(byAdmin, [link, extend])
+      expect(await sharedWith((await collect(byAdmin.device_code)).body.access_token)).toMatchObject({ ADMIN_LINK: 'admins', ADMIN_EXTEND: 'members' })
     })
   })
 

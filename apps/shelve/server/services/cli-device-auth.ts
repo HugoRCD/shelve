@@ -276,6 +276,8 @@ async function approveRequest(event: H3Event, user: User, row: typeof cliDeviceA
 
   if (!created) throw createError({ statusCode: 500, statusMessage: 'Failed to create CLI token' })
 
+  // Admins read the audit log, and the names of someone's own secrets are only for them.
+  const { personalSecrets: _personalSecrets, ...loggedScopes } = created.scopes
   const teamIds = await resolveTeamIdsFromApiKeyScopes(created.scopes, user.id)
   await logAuditForTeams(event, teamIds, {
     action: 'token.create',
@@ -285,7 +287,7 @@ async function approveRequest(event: H3Event, user: User, row: typeof cliDeviceA
       name: created.name,
       prefix: created.start,
       expiresAt: created.expiresAt,
-      scopes: created.scopes,
+      scopes: loggedScopes,
       source,
     },
   })
@@ -331,16 +333,17 @@ async function findAgentRequest(userCode: string) {
   return { row, agent: row.agentRequest }
 }
 
-/** The project and environment an agent asks for. Throws unless the approver has `minRole` in the team. */
-async function requireAgentTarget(event: H3Event, agent: CliAgentRequest, minRole: TeamRole) {
-  const { user, team } = await requireUserTeam(event, agent.team, { minRole })
+/** The project and environment an agent asks for. Throws unless the approver is in the team. */
+async function requireAgentTarget(event: H3Event, agent: CliAgentRequest) {
+  const { user, team, member } = await requireUserTeam(event, agent.team)
   const project = await db.query.projects.findFirst({
     where: and(eq(schema.projects.teamId, team.id), sql`lower(${schema.projects.name}) = lower(${agent.project})`),
     columns: { id: true, name: true, syncPolicy: true },
   })
   if (!project) throw createError({ statusCode: 404, statusMessage: `${team.name} has no project named ${agent.project}` })
   const environment = await new EnvironmentsService().getEnvironment(agent.environment, team.id)
-  return { user, team, project, environment }
+  const isAdmin = member.role !== TeamRole.MEMBER
+  return { user, team, project, environment, isAdmin, canApprove: isAdmin || !environment.isProduction }
 }
 
 /** The approver's own secrets the agent keeps. Another member's approval drops them. */
@@ -351,16 +354,22 @@ function keptNames({ personalSecrets }: CliAgentRequest, user: Pick<User, 'id'>)
 /** What only a member of the agent's team may see of its request: the names its app needs, and what the project holds. */
 export async function getRequestedSecrets(event: H3Event, userCode: string) {
   const { agent } = await findAgentRequest(userCode)
-  const target = await requireAgentTarget(event, agent, TeamRole.MEMBER)
+  const target = await requireAgentTarget(event, agent)
   const trusted = agent.identity && await db.query.trustedAgents.findFirst({
     where: and(eq(schema.trustedAgents.projectId, target.project.id), eq(schema.trustedAgents.identity, agent.identity)),
     columns: { id: true },
   })
-  return { trusted: !!trusted, kept: keptNames(agent, target.user), ...await describeSecrets(target, agent.secrets) }
+  return {
+    canApprove: target.canApprove,
+    production: target.environment.isProduction,
+    trusted: !!trusted,
+    kept: keptNames(agent, target.user),
+    ...await describeSecrets(target, agent.secrets),
+  }
 }
 
 /**
- * Lets an agent read the environment it asked for, when `number` is the one it shows.
+ * Lets an agent read the environment it asked for, when `number` is the one it shows. In production, that needs a team admin.
  * `always` also trusts the agent's verified identity, so its next sessions don't ask. That needs a team admin.
  * `secrets` are the missing ones the approver filled in, saved before the agent gets its key.
  */
@@ -374,8 +383,10 @@ export async function allowAgent(event: H3Event, userCode: string, { number, alw
   }
   if (always && !agent.identity) throw createError({ statusCode: 400, statusMessage: 'This agent has no verified identity to trust' })
 
-  const target = await requireAgentTarget(event, agent, always ? TeamRole.ADMIN : TeamRole.MEMBER)
-  const { user, team, project, environment } = target
+  const target = await requireAgentTarget(event, agent)
+  const { user, team, project, environment, isAdmin, canApprove } = target
+  if (!canApprove) throw createError({ statusCode: 403, statusMessage: `Only a team admin can let an agent read ${environment.name}` })
+  if (always && !isAdmin) throw createError({ statusCode: 403, statusMessage: 'Only a team admin can trust an agent' })
   const names = [...new Set([...keptNames(agent, user), ...await saveSecrets(event, target, agent.secrets, secrets)])]
 
   const trusted = always

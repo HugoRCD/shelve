@@ -185,7 +185,7 @@ useSeoMeta({
             {{ agent ? 'The agent gets nothing.' : 'The CLI login was cancelled.' }}
           </template>
           <template v-else-if="loggedIn">
-            {{ agent ? 'Only allow an agent you started yourself.' : 'Confirm access for the machine below.' }}
+            {{ agent ? 'Only allow an agent you know.' : 'Confirm access for the machine below.' }}
           </template>
           <template v-else>
             {{ agent ? 'Sign in to answer it.' : `Sign in to connect your terminal to ${title}.` }}
@@ -282,6 +282,7 @@ useSeoMeta({
             :request="agent"
             :hostname="clientMeta.hostname"
             :user-code
+            :same-network
             @allowed="done = 'approved'"
             @denied="done = 'denied'"
           />
