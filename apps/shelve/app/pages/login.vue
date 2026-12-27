@@ -118,7 +118,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="flex overflow-hidden size-full flex-col items-center justify-center">
+  <div class="flex overflow-clip size-full flex-col items-center justify-center">
     <div class="dark:bg-inverted rounded-full w-50 h-96 blur-[250px] absolute -top-40 select-none" />
     <div class="mx-auto w-full flex flex-col items-center justify-center gap-2 text-center">
       <Logo :text="false" size="size-10" />
