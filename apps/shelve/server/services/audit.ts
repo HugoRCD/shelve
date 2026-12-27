@@ -23,7 +23,7 @@ export async function logAudit(event: H3Event, payload: AuditEvent): Promise<voi
     const actorId = auth?.apiKey ? auth.apiKey.id : auth?.user.id ?? null
 
     const tokenMeta = auth?.apiKey
-      ? { tokenPrefix: auth.apiKey.start, tokenName: auth.apiKey.name }
+      ? { tokenPrefix: auth.apiKey.start, tokenName: auth.apiKey.name, ...(auth.apiKey.agentRun && { agentRun: auth.apiKey.agentRun }) }
       : {}
 
     const ip = getClientIp(event)

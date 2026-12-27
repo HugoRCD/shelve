@@ -1,5 +1,17 @@
 # Shelve — agent & CI workflows
 
+## Amp orbs and Cursor cloud agents: no API key
+
+With a `shelve.json` in the repo and no `SHELVE_TOKEN`, the CLI signs in with the agent's own identity:
+
+```bash
+shelve run -- pnpm dev
+```
+
+If it fails with `AGENT_NOT_TRUSTED`, give the user the identity and the link from the error. A team admin has to trust it in **Team → Agents**. Don't ask for an API key instead. Access is read-only, so `push` is refused.
+
+Docs: https://shelve.cloud/docs/core-features/trusted-agents
+
 ## Default agent workflow
 
 ```bash

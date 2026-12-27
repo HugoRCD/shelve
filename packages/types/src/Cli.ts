@@ -31,6 +31,10 @@ export type ShelveConfig = {
    * */
   token: string
   /**
+   * Whether `token` is a short-lived key issued to the cloud agent the CLI runs in
+   */
+  keyless?: boolean
+  /**
    * The URL of the Shelve instance can be overridden with the `SHELVE_URL` environment variable
    *
    * @default https://app.shelve.cloud

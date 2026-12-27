@@ -56,6 +56,12 @@ export function buildSummary(log: AuditLog, maps: AuditLookupMaps): string {
       return `Deleted API key ${meta.name ?? maps.apiKeys.get(resourceId!)?.name ?? ''}`.trim()
     case 'token.revoke':
       return `Revoked ${meta.username ?? 'a member'}'s API key ${meta.name ?? ''}`.trim()
+    case 'agent.login':
+      return `Signed in to ${projectLabel(meta.projectId as number | undefined, maps, meta)}`
+    case 'agent.create':
+      return `Trusted agent ${meta.identity} to read ${projectLabel(meta.projectId as number | undefined, maps, meta)}`
+    case 'agent.delete':
+      return `Stopped trusting agent ${meta.identity} on ${projectLabel(meta.projectId as number | undefined, maps, meta)}`
     case 'project.create':
       return `Created project ${meta.name ?? maps.projects.get(resourceId!)?.name ?? ''}`.trim()
     case 'project.update': {

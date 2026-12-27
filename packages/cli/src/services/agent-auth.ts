@@ -1,0 +1,124 @@
+import { execFile } from 'node:child_process'
+import { request } from 'node:http'
+import { promisify } from 'node:util'
+import { ofetch, FetchError } from 'ofetch'
+import type { AgentLoginInput, AgentLoginResponse, ShelveConfig } from '@types'
+import { debugLog } from '../constants'
+import { CliError } from './api-error'
+
+const execFileAsync = promisify(execFile)
+
+const MINT_TIMEOUT_MS = 10_000
+/** Sign in again this long before the key expires, so it can't expire during a request. */
+const RENEW_BEFORE_MS = 60_000
+
+/** Asks the Amp CLI for the orb's identity. The `project` subject also works in setup scripts, which have no thread. */
+async function mintAmpToken(audience: string): Promise<string> {
+  const { stdout } = await execFileAsync(
+    'amp',
+    ['orb', 'id-token', '--audience', audience, '--subject-scope', 'project', '--ttl-seconds', '60'],
+    { timeout: MINT_TIMEOUT_MS },
+  )
+  return stdout.trim()
+}
+
+/** Asks the Cursor cloud agent's local socket for its identity. */
+function mintCursorToken(socketPath: string, audience: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      socketPath,
+      path: '/v1/tokens/oidc',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      timeout: MINT_TIMEOUT_MS,
+    }, (res) => {
+      let body = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk: string) => {
+        body += chunk 
+      })
+      res.on('end', () => {
+        try {
+          const { token, error } = JSON.parse(body) as { token?: string, error?: string }
+          if (token) resolve(token)
+          else reject(new Error(error || `HTTP ${res.statusCode}`))
+        } catch (err) {
+          reject(err as Error)
+        }
+      })
+      res.on('error', reject)
+    })
+    req.on('timeout', () => req.destroy(new Error('timed out')))
+    req.on('error', reject)
+    req.end(JSON.stringify({ aud: audience }))
+  })
+}
+
+function detectAgent(): { name: string, mint: (audience: string) => Promise<string> } | undefined {
+  if (process.env.AMP_ORB) return { name: 'Amp', mint: mintAmpToken }
+  const socket = process.env.CURSOR_AGENT_SOCKET
+  if (socket) return { name: 'Cursor', mint: audience => mintCursorToken(socket, audience) }
+}
+
+const logins = new Map<string, Promise<AgentLoginResponse | undefined>>()
+
+/** Signs in to Shelve as the cloud agent the CLI runs in, so the agent needs no stored API key. */
+export class AgentAuthService {
+
+  /**
+   * A short-lived, read-only API key for the config's project, or undefined outside a supported cloud agent
+   * and on servers without agent login. Kept in memory and renewed before it expires.
+   */
+  static async getToken(config: Pick<ShelveConfig, 'url' | 'slug' | 'project'>): Promise<string | undefined> {
+    const agent = detectAgent()
+    if (!agent || !config.slug || !config.project) return undefined
+
+    const id = JSON.stringify([config.url, config.slug, config.project])
+    const current = await logins.get(id)
+    if (current && Date.parse(current.expiresAt) - RENEW_BEFORE_MS > Date.now()) return current.key
+
+    const login = this.login(agent, config)
+    logins.set(id, login)
+    login.catch(() => logins.delete(id))
+    return (await login)?.key
+  }
+
+  private static async login(
+    agent: NonNullable<ReturnType<typeof detectAgent>>,
+    { url, slug, project }: Pick<ShelveConfig, 'url' | 'slug' | 'project'>,
+  ): Promise<AgentLoginResponse | undefined> {
+    // The url can come from the repository. Naming its origin in the token makes the token useless on any other server.
+    const { origin } = new URL(url)
+
+    let token: string
+    try {
+      token = await agent.mint(origin)
+    } catch (err) {
+      debugLog(`Could not get an identity token from ${agent.name}`, err)
+      return undefined
+    }
+
+    try {
+      const body: AgentLoginInput = { token, team: slug, project }
+      return await ofetch<AgentLoginResponse>(`${url.replace(/\/+$/, '')}/api/auth/agent`, { method: 'POST', body })
+    } catch (err) {
+      const { status, data } = err instanceof FetchError ? err : {}
+      // Older servers don't have the route.
+      if (status === 404) return undefined
+
+      const identity: string | undefined = data?.data?.identity
+      const reason = data?.statusMessage ?? 'Could not reach Shelve'
+      if (status === 403 && identity) {
+        throw new CliError(
+          `${reason.replace(/\.$/, '')}.`,
+          'AGENT_NOT_TRUSTED',
+          status,
+          `A team admin can trust it for ${project} at ${origin}/${slug}/team/agents with this identity: ${identity}`,
+          { identity },
+        )
+      }
+      throw new CliError(`${agent.name} agent login failed: ${reason}`, status ? 'AUTH_REQUIRED' : 'FETCH_FAILED', status, 'Try again, or set SHELVE_TOKEN.')
+    }
+  }
+
+}

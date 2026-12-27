@@ -7,7 +7,8 @@ import {
   EnvironmentService,
   ProjectService,
 } from '../services'
-import { BaseService } from '../services/base'
+import { type CliError, toCliError } from '../services/api-error'
+import { BaseService, signInAsAgent } from '../services/base'
 import { CLI_ERROR_CODES, EXIT_CODES } from '../utils/error-codes'
 import {
   cliIntro,
@@ -61,7 +62,16 @@ export default defineCommand({
       return
     }
 
-    pushConfigChecks(config, checks)
+    let agentError: CliError | undefined
+    if (!config.token) {
+      try {
+        await signInAsAgent(config)
+      } catch (err) {
+        agentError = toCliError(err)
+      }
+    }
+
+    pushConfigChecks(config, checks, agentError)
 
     if (!config.token) {
       finishDoctor(checks)
@@ -107,7 +117,7 @@ export default defineCommand({
   },
 })
 
-function pushConfigChecks(config: ShelveConfig, checks: DoctorCheck[]): void {
+function pushConfigChecks(config: ShelveConfig, checks: DoctorCheck[], agentError?: CliError): void {
   if (!config.slug) {
     checks.push({
       id: 'slug',
@@ -134,11 +144,11 @@ function pushConfigChecks(config: ShelveConfig, checks: DoctorCheck[]): void {
     checks.push({
       id: 'token',
       status: 'error',
-      message: 'No API key configured',
-      hint: CLI_ERROR_CODES.AUTH_REQUIRED?.hint,
+      message: agentError?.message ?? 'No API key configured',
+      hint: agentError?.hint ?? CLI_ERROR_CODES.AUTH_REQUIRED?.hint,
     })
   } else {
-    checks.push({ id: 'token', status: 'ok', message: 'API key is configured' })
+    checks.push({ id: 'token', status: 'ok', message: config.keyless ? 'Signed in as a trusted cloud agent (read-only)' : 'API key is configured' })
   }
 
   checks.push({
@@ -177,7 +187,9 @@ async function pushApiChecks(
       ? CacheService.read(cacheInput, config.token, DEFAULT_CACHE_TTL_MS)
       : null
 
-    if (cached) {
+    if (config.keyless) {
+      checks.push({ id: 'cache', status: 'ok', message: 'Offline cache is off: cloud agents get a new key on every run' })
+    } else if (cached) {
       checks.push({
         id: 'cache',
         status: 'ok',

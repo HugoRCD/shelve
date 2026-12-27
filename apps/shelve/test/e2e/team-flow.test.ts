@@ -9,6 +9,7 @@ import { registerVariableTests } from './flows/variables'
 import { registerVariableGroupTests } from './flows/variable-groups'
 import { registerCliTests } from './flows/cli'
 import { registerApiKeyTests } from './flows/api-keys'
+import { TEST_AGENT_JWKS, registerAgentTests } from './flows/agents'
 import { registerAccessControlTests } from './flows/access-control'
 import { registerAuditLogTests } from './flows/audit-logs'
 import { registerAuthTests } from './flows/auth'
@@ -19,6 +20,7 @@ describe('Team → Project → Variables E2E flow', async () => {
     env: {
       NUXT_TEST_SEED: '1',
       NUXT_PUBLIC_APP_URL: E2E_APP_URL,
+      TEST_AGENT_JWKS,
     },
   })
 
@@ -44,6 +46,7 @@ describe('Team → Project → Variables E2E flow', async () => {
   registerVariableGroupTests(ctx)
   registerCliTests(ctx)
   registerApiKeyTests(ctx)
+  registerAgentTests(ctx)
   registerAccessControlTests(ctx)
   registerAuditLogTests(ctx)
   registerAuthTests(ctx)

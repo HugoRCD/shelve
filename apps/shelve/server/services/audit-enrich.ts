@@ -98,7 +98,7 @@ function buildActor(log: AuditLog, maps: LookupMaps): AuditLogEntry['actor'] {
     const apiKey = log.actorId ? maps.apiKeys.get(log.actorId) : undefined
     const prefix = (meta.tokenPrefix as string | undefined) ?? apiKey?.start
     const name = (meta.tokenName as string | undefined) ?? apiKey?.name
-    const parts = [prefix, name].filter(Boolean)
+    const parts = meta.agentRun ? [name, meta.agentRun] : [prefix, name].filter(Boolean)
     return {
       type: 'token',
       label: parts.length ? parts.join(' · ') : 'API key',

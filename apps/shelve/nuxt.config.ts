@@ -116,11 +116,11 @@ export default defineNuxtConfig({
         driver: 'pglite',
       },
     },
-    // Test-only server code: a route that signs in a seeded user and a plugin that applies
-    // migrations at boot. Other builds never include them.
+    // Test-only server code: a route that signs in a seeded user, a plugin that applies migrations at
+    // boot and one that stands in for the agent platforms' signing keys. Other builds never include them.
     serverHandlers: [{ route: '/api/_test/seed', method: 'post', handler: resolve('./test/e2e/server/seed.post.ts') }],
     nitro: {
-      plugins: [resolve('./test/e2e/server/test-migrations.ts')],
+      plugins: [resolve('./test/e2e/server/test-migrations.ts'), resolve('./test/e2e/server/agent-keys.ts')],
     },
   },
 })

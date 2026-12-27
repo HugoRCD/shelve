@@ -1,4 +1,5 @@
 import type { TeamApiKey } from '@types'
+import { isNull } from 'drizzle-orm'
 import { TeamRole } from '@types'
 
 /** Whether a scope list leaves the key on the team: unrestricted, or naming at least one of the team's ids. */
@@ -22,7 +23,8 @@ export default defineEventHandler(async (event): Promise<TeamApiKey[]> => {
 
   const now = new Date()
   const apiKeys = await db.query.apiKeys.findMany({
-    where: inArray(schema.apiKeys.referenceId, members.map(member => member.userId)),
+    // Keys issued to trusted agents are managed from the team's Agents tab.
+    where: and(inArray(schema.apiKeys.referenceId, members.map(member => member.userId)), isNull(schema.apiKeys.trustedAgentId)),
     orderBy: (apiKeys, { desc }) => [desc(apiKeys.createdAt)],
     columns: { id: true, name: true, start: true, scopes: true, allowedCidrs: true, expiresAt: true, lastRequest: true, createdAt: true },
     with: { user: { columns: { id: true, username: true, email: true, avatar: true } } },

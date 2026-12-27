@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import type { ApiKeyScopes, User } from '@types'
 import { AuthType, Role } from '@types'
 import { inArray } from 'drizzle-orm'
+import type { AuthApiKey } from '../utils/auth'
 
 /** Sets the user's role from `NUXT_PRIVATE_ADMIN_EMAILS`, promoting or demoting them when it changed. */
 export async function syncUserRole(userId: number, adminEmails: string[]): Promise<void> {
@@ -57,7 +58,7 @@ function generateUniqueUsername(username: string): string {
 export async function authenticateApiKey(
   rawKey: string,
   event: H3Event
-): Promise<{ user: User; apiKey: { id: number; start: string; name: string; scopes: ApiKeyScopes } }> {
+): Promise<{ user: User; apiKey: AuthApiKey }> {
   // The error messages still say "token": the CLI and existing scripts show them as they are.
   if (!rawKey || !rawKey.startsWith(API_KEY_PREFIX)) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid token' })
@@ -98,7 +99,7 @@ export async function authenticateApiKey(
 
   return {
     user,
-    apiKey: { id: apiKey.id, start: apiKey.start, name: apiKey.name, scopes: teamIds ? { ...apiKey.scopes, teamIds } : apiKey.scopes },
+    apiKey: { id: apiKey.id, start: apiKey.start, name: apiKey.name, scopes: teamIds ? { ...apiKey.scopes, teamIds } : apiKey.scopes, agentRun: apiKey.agentRun },
   }
 }
 

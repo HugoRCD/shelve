@@ -27,7 +27,7 @@ import type { CreateShelveConfigInput, ShelveConfig } from '@types'
 import { DEFAULT_URL, SHELVE_JSON_SCHEMA } from '@types'
 import { CredentialsService, FileService, PkgService, ProjectService } from '../services'
 import { DEFAULT_ENV_FILENAME } from '../constants'
-import { BaseService } from '../services/base'
+import { BaseService, signInAsAgent } from '../services/base'
 import { CliError } from '../services/api-error'
 import { askSelect, askText, cliIntro, cliOutro, handleCancel, isNonInteractive } from '.'
 
@@ -464,6 +464,7 @@ export async function loadShelveConfig(check = false): Promise<ShelveConfig> {
  * @throws Error - Will cancel the process if validation fails
  */
 async function validateConfig(config: ShelveConfig): Promise<void> {
+  if (!config.token) await signInAsAgent(config)
   if (!config.token) await BaseService.getToken()
   if (!config.slug) {
     if (isNonInteractive()) {

@@ -11,6 +11,10 @@ export const CLI_ERROR_CODES: Record<string, { meaning: string, hint?: string }>
     meaning: 'shelve pull (or a sync that pulls) refused in an AI agent shell without --yes',
     hint: 'Prefer `shelve run -- <cmd>` or pass --yes to write secrets to disk.',
   },
+  AGENT_NOT_TRUSTED: {
+    meaning: 'The cloud agent the CLI runs in is not trusted on this project',
+    hint: 'Ask a team admin to trust the identity `shelve doctor` prints, in Team → Agents.',
+  },
   AUTH_REQUIRED: {
     meaning: 'No API key available',
     hint: 'Set SHELVE_TOKEN or run `shelve login`.',
