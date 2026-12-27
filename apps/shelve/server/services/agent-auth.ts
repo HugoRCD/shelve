@@ -34,12 +34,32 @@ export async function trustAgent(event: H3Event, { identity, team, project, envi
   return created
 }
 
+/**
+ * The secrets a member lets agents they started use. The key acts as the admin who trusted the agent,
+ * so their own secrets must never be used here.
+ */
+async function findOwnAgentSecrets(email: string, teamId: number): Promise<ApiKeyScopes['personalSecrets']> {
+  const secrets = await db.select({ userId: schema.personalSecrets.userId, key: schema.personalSecrets.key })
+    .from(schema.personalSecrets)
+    .innerJoin(schema.users, eq(schema.users.id, schema.personalSecrets.userId))
+    .innerJoin(schema.members, and(eq(schema.members.userId, schema.users.id), eq(schema.members.teamId, teamId)))
+    .where(and(
+      sql`lower(${schema.users.email}) = lower(${email})`,
+      eq(schema.users.emailVerified, true),
+      eq(schema.personalSecrets.inOwnAgents, true),
+    ))
+  // Emails that differ only in case can be two accounts.
+  const [first] = secrets
+  if (!first || secrets.some(({ userId }) => userId !== first.userId)) return undefined
+  return { userId: first.userId, names: secrets.map(({ key }) => key) }
+}
+
 /** Exchanges a trusted agent's identity token for a read-only API key limited to its project and environments. */
 export async function loginAgent(event: H3Event, input: AgentLoginInput): Promise<AgentLoginResponse> {
   const ip = getClientIp(event)
   await enforceRateLimit(`agent-login:ip:${ip ?? 'unknown'}`, AGENT_LOGIN_LIMIT, 'Too many agent logins.')
 
-  const { identity, label, run } = await verifyAgentToken(input.token, getAppOrigin(event))
+  const { identity, label, run, startedBy } = await verifyAgentToken(input.token, getAppOrigin(event))
 
   const [agent] = await db
     .select({
@@ -89,6 +109,7 @@ export async function loginAgent(event: H3Event, input: AgentLoginInput): Promis
     teamIds: [agent.teamId],
     projectIds: [agent.projectId],
     environmentIds: agent.environmentIds,
+    personalSecrets: startedBy ? await findOwnAgentSecrets(startedBy, agent.teamId) : undefined,
   }
   const [created] = await db.insert(schema.apiKeys)
     .values({ key: hashedKey, start, name: label, referenceId: user.id, scopes, expiresAt, trustedAgentId: agent.id, agentRun: run })

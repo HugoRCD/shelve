@@ -204,10 +204,10 @@ export function registerAgentTests(ctx: E2EContext) {
     expect((await request(`/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`, key, 'POST')).status).toBe(403)
   })
 
-  async function ask(agent: Record<string, unknown> = {}) {
+  async function ask(agent: Record<string, unknown> = {}, currentKey?: string) {
     const response = await fetch(url('/api/auth/device'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(currentKey && { Authorization: `Bearer ${currentKey}` }) },
       body: JSON.stringify({ agent: { name: 'Claude Code', team: ctx.teamSlug, project: 'MY APP', environment: environmentName, ...agent } }),
     })
     return { status: response.status, body: await response.json() }
@@ -323,6 +323,8 @@ export function registerAgentTests(ctx: E2EContext) {
       const { body: asked } = await ask({ secrets: ['HAS_IT', 'SHARED_KEY', 'OTHER_ENV_KEY'] })
       expect(await needs(asked.user_code)).toEqual({
         writable: true,
+        personal: true,
+        kept: [],
         trusted: false,
         secrets: [
           { key: 'HAS_IT', exists: true, sources: [] },
@@ -396,6 +398,259 @@ export function registerAgentTests(ctx: E2EContext) {
       await expect(fill(asked, [{ key: 'NEW_KEY', value: 'new' }])).rejects.toMatchObject({ statusCode: 403 })
       await fill(asked, [])
       expect((await collect(asked.device_code)).status).toBe(200)
+    })
+
+    test('a missing secret can be the approver\'s own or the team\'s, and later approvals keep it', async () => {
+      const names = ['OWN_TYPED', 'OWN_SAVED', 'TEAM_TYPED', 'TEAM_SAVED']
+      await ctx.api('/api/user/secrets', { method: 'POST', body: { key: 'OWN_SAVED', value: 'mine' } })
+      await ctx.api(`/api/teams/${ctx.teamSlug}/secrets`, {
+        method: 'POST', body: { key: 'TEAM_SAVED', projectIds: [shopId], values: [{ environmentId: ctx.environmentIds[0], value: 'ours' }] },
+      })
+      const { body: asked } = await ask({ secrets: [...names, 'OWN_UNPICKED'] })
+      await ctx.api('/api/user/secrets', { method: 'POST', body: { key: 'OWN_UNPICKED', value: 'private' } })
+      expect((await needs(asked.user_code)).secrets).toEqual([
+        { key: 'OWN_TYPED', exists: false, sources: [] },
+        { key: 'OWN_SAVED', exists: false, sources: [{ from: 'you' }] },
+        { key: 'TEAM_TYPED', exists: false, sources: [] },
+        { key: 'TEAM_SAVED', exists: false, sources: [{ from: 'team' }] },
+        { key: 'OWN_UNPICKED', exists: false, sources: [{ from: 'you' }] },
+      ])
+      await fill(asked, [
+        { key: 'OWN_TYPED', value: 'typed-mine', for: 'you' },
+        { key: 'OWN_SAVED', from: 'you' },
+        { key: 'TEAM_TYPED', value: 'typed-ours', for: 'team' },
+        { key: 'TEAM_SAVED', from: 'team' },
+      ])
+      const { body: { access_token: key } } = await collect(asked.device_code)
+      const expected = { OWN_TYPED: 'typed-mine', OWN_SAVED: 'mine', TEAM_TYPED: 'typed-ours', TEAM_SAVED: 'ours' }
+      const shared = await sharedWith(key)
+      expect(shared).toMatchObject(expected)
+      expect(shared).not.toHaveProperty('OWN_UNPICKED')
+
+      // Asking for one more secret replaces the key.
+      const { body: next } = await ask({ secrets: ['ONE_MORE'] }, key)
+      expect(await needs(next.user_code)).toMatchObject({ kept: ['OWN_TYPED', 'OWN_SAVED'] })
+      await fill(next, [{ key: 'ONE_MORE', value: 'more' }])
+      expect(await sharedWith((await collect(next.device_code)).body.access_token)).toMatchObject({ ...expected, ONE_MORE: 'more' })
+
+      // Someone else's approval doesn't hand on the first approver's secrets.
+      const mate = await joinTeam('e2e-mate')
+      const { body: byMate } = await ask({ secrets: [] }, key)
+      expect(await needs(byMate.user_code, mate.api)).toMatchObject({ kept: [] })
+      await fill(byMate, [], mate.api)
+      const read = await sharedWith((await collect(byMate.device_code)).body.access_token)
+      expect(read).toMatchObject({ TEAM_TYPED: 'typed-ours' })
+      expect(read).not.toHaveProperty('OWN_TYPED')
+
+      // A person's own login reads all of their secrets. An agent can't inherit that.
+      const { body: withLogin } = await ask({ secrets: [] }, await loginKey())
+      expect(await needs(withLogin.user_code)).toMatchObject({ kept: [] })
+    })
+  })
+
+  const sharedWith = async (key: string, environment = 0): Promise<Record<string, string>> => {
+    const read = await (await request(`${variablesPath(ctx.environmentIds[environment]!)}?shared=true`, key)).json() as { key: string, value: string }[]
+    return Object.fromEntries(read.map(variable => [variable.key, variable.value]))
+  }
+
+  /** The key `shelve login` gets. */
+  async function loginKey(api = ctx.api): Promise<string> {
+    const device = await (await fetch(url('/api/auth/device'), { method: 'POST' })).json()
+    await api('/api/auth/device/approve', { method: 'POST', body: { user_code: device.user_code, scopes: { permissions: ['read'] } } })
+    return (await collect(device.device_code)).body.access_token
+  }
+
+  async function joinTeam(username: string) {
+    const { user, cookie } = await seedUser({ username, email: `${username}@shelve.cloud`, emailVerified: true })
+    const api = authedFetch(cookie)
+    if (!(await api<{ slug: string }[]>('/api/teams')).some(({ slug }) => slug === ctx.teamSlug)) {
+      const { token } = await ctx.api<{ token: string }>(`/api/teams/${ctx.teamSlug}/invitations`, { method: 'POST', body: { email: user.email } })
+      await api(`/api/invitations/${token}/accept`, { method: 'POST' })
+    }
+    return { api }
+  }
+
+  describe('secrets shared by the team or kept by one person', () => {
+    const secretsPath = () => `/api/teams/${ctx.teamSlug}/secrets`
+    let production: number
+
+    test('yours win over the project\'s, which win over the team\'s, and only when code will run with them', async () => {
+      const [development, other] = ctx.environmentIds as [number, number]
+      const save = (key: string, value: string) => ctx.api(`/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`, {
+        method: 'POST', body: { environmentIds: [development], variables: [{ key, value }] },
+      })
+      for (const key of ['LAYER_TEAM', 'LAYER_PROJECT', 'LAYER_YOU']) {
+        await ctx.api(secretsPath(), { method: 'POST', body: { key, projectIds: [ctx.projectId], values: [{ environmentId: development, value: 'team' }] } })
+      }
+      await save('LAYER_PROJECT', 'project')
+      await save('LAYER_YOU', 'project')
+      await ctx.api('/api/user/secrets', { method: 'POST', body: { key: 'LAYER_YOU', value: 'you' } })
+
+      const key = await loginKey()
+      expect(await sharedWith(key)).toMatchObject({ LAYER_TEAM: 'team', LAYER_PROJECT: 'project', LAYER_YOU: 'you' })
+      expect(await sharedWith(key, ctx.environmentIds.indexOf(other))).not.toHaveProperty('LAYER_TEAM')
+
+      // What push, pull and diff see.
+      const own = await (await request(variablesPath(development), key)).json() as { key: string, value: string }[]
+      expect(own.find(variable => variable.key === 'LAYER_YOU')?.value).toBe('project')
+      expect(own.map(variable => variable.key)).not.toContain('LAYER_TEAM')
+    })
+
+    test('nobody else, and no key made by hand, reads personal secrets', async () => {
+      const mate = await joinTeam('e2e-mate')
+      expect(await sharedWith(await loginKey(mate.api))).toMatchObject({ LAYER_YOU: 'project' })
+      expect(await mate.api('/api/user/secrets')).toEqual([])
+
+      const { key } = await ctx.api<{ key: string }>('/api/api-keys', {
+        method: 'POST', body: { name: 'made-by-hand', scopes: { permissions: ['read'], personalSecrets: { userId: 1 } } },
+      })
+      expect(await sharedWith(key)).toMatchObject({ LAYER_TEAM: 'team', LAYER_YOU: 'project' })
+      expect((await request('/api/user/secrets', await loginKey())).status).toBe(403)
+
+      const [mine] = await ctx.api<{ id: number }[]>('/api/user/secrets')
+      await expect(mate.api(`/api/user/secrets/${mine!.id}`, { method: 'PATCH', body: { value: 'x' } })).rejects.toMatchObject({ statusCode: 404 })
+      await expect(mate.api(`/api/user/secrets/${mine!.id}`, { method: 'DELETE' })).rejects.toMatchObject({ statusCode: 404 })
+    })
+
+    test('an admin decides which environments are production, whatever their name', async () => {
+      const mate = await joinTeam('e2e-mate')
+      const environmentsUrl = `/api/teams/${ctx.teamSlug}/environments`
+      const find = async (name: string) => (await ctx.api<Environment[]>(environmentsUrl)).find(environment => environment.name === name)!
+      const key = await loginKey()
+      const readsOwn = async (id: number) =>
+        (await (await request(`${variablesPath(id)}?shared=true`, key)).json() as { key: string }[]).some(({ key }) => key === 'OWN_SAVED')
+
+      await ctx.api(environmentsUrl, { method: 'POST', body: { name: 'live', isProduction: true } })
+      await ctx.api(environmentsUrl, { method: 'POST', body: { name: 'prod-copy' } })
+      const [live, copy] = [await find('live'), await find('prod-copy')]
+      expect([await readsOwn(live.id), await readsOwn(copy.id)]).toEqual([false, true])
+
+      // A rename alone keeps the mark.
+      const update = (body: Record<string, unknown>, api = ctx.api) => api(`${environmentsUrl}/${live.id}`, { method: 'PUT', body })
+      await update({ name: 'renamed-live' })
+      expect(await readsOwn(live.id)).toBe(false)
+      await expect(update({ name: 'renamed-live', isProduction: false }, mate.api)).rejects.toMatchObject({ statusCode: 403 })
+      await update({ name: 'renamed-live', isProduction: false })
+      expect(await readsOwn(live.id)).toBe(true)
+
+      const { logs } = await ctx.api<AuditLogResponse>(`/api/teams/${ctx.teamSlug}/audit-logs?action=environment.update&limit=2`)
+      expect(logs.map(({ summary }) => summary)).toEqual(['Unmarked environment renamed-live as production', 'Renamed environment live to renamed-live'])
+      for (const { id } of [live, copy]) await ctx.api(`${environmentsUrl}/${id}`, { method: 'DELETE' })
+    })
+
+    test('admins are asked once about unmarked environments, after a member adds a personal secret', async () => {
+      const owner = authedFetch((await seedUser({ username: 'e2e-asked', email: 'e2e-asked@shelve.cloud' })).cookie)
+      const { slug } = await owner<{ slug: string }>('/api/teams', { method: 'POST', body: { name: 'Asked team' } })
+      const member = authedFetch((await seedUser({ username: 'e2e-asked-member', email: 'e2e-asked-member@shelve.cloud' })).cookie)
+      const { token } = await owner<{ token: string }>(`/api/teams/${slug}/invitations`, { method: 'POST', body: { email: 'e2e-asked-member@shelve.cloud' } })
+      await member(`/api/invitations/${token}/accept`, { method: 'POST' })
+      const review = (method = 'GET', api = owner) => api(`/api/teams/${slug}/production-review`, { method })
+      for (const name of ['live', 'staging']) await owner(`/api/teams/${slug}/environments`, { method: 'POST', body: { name } })
+
+      // Too early to answer: this must not silence the warning for later.
+      expect(await review()).toEqual([])
+      expect(await review('POST')).toEqual({ confirmed: [] })
+
+      const { id } = await member<{ id: number }>('/api/user/secrets', { method: 'POST', body: { key: 'MINE', value: 'x' } })
+      expect(await review()).toEqual(['live', 'staging'])
+      for (const method of ['GET', 'POST']) await expect(review(method, member)).rejects.toMatchObject({ statusCode: 403 })
+
+      const live = (await owner<Environment[]>(`/api/teams/${slug}/environments`)).find(({ name }) => name === 'live')!
+      await owner(`/api/teams/${slug}/environments/${live.id}`, { method: 'PUT', body: { name: 'live', isProduction: true } })
+      expect(await review()).toEqual(['staging'])
+      expect(await review('POST')).toEqual({ confirmed: ['staging'] })
+      expect(await review()).toEqual([])
+
+      const { logs } = await owner<AuditLogResponse>(`/api/teams/${slug}/audit-logs?action=environment.review`)
+      expect(logs.map(({ summary }) => summary)).toEqual(['Confirmed as not production: staging'])
+      await member(`/api/user/secrets/${id}`, { method: 'DELETE' })
+      await owner(`/api/teams/${slug}`, { method: 'DELETE' })
+    })
+
+    test('personal secrets stay out of production and protected environments', async () => {
+      const environments = await ctx.api<Environment[]>(`/api/teams/${ctx.teamSlug}/environments`)
+      production = environments.find(({ name }) => name === 'production')!.id
+      const key = await loginKey()
+      const read = async (projectId: number, environmentId: number) =>
+        (await (await request(`/api/teams/${ctx.teamSlug}/projects/${projectId}/variables/env/${environmentId}?shared=true`, key)).json() as { key: string }[]).map(({ key }) => key)
+      expect(await read(ctx.projectId, ctx.environmentIds[0]!)).toContain('OWN_SAVED')
+      expect(await read(ctx.projectId, production)).not.toContain('OWN_SAVED')
+
+      const locked = (await ctx.api<{ id: number, name: string }[]>(`/api/teams/${ctx.teamSlug}/projects`)).find(({ name }) => name === 'Locked')!
+      expect(await read(locked.id, ctx.environmentIds[0]!)).not.toContain('OWN_SAVED')
+
+      const { body: asked } = await ask({ environment: 'production', secrets: ['OWN_SAVED'] })
+      expect(await ctx.api(`/api/auth/device/secrets?user_code=${asked.user_code}`)).toMatchObject({ personal: false, secrets: [{ sources: [] }] })
+      for (const secret of [{ key: 'OWN_SAVED', from: 'you' }, { key: 'OWN_SAVED', value: 'x', for: 'you' }]) {
+        await expect(ctx.api('/api/auth/device/allow', { method: 'POST', body: { user_code: asked.user_code, number: asked.number, secrets: [secret] } }))
+          .rejects.toMatchObject({ statusCode: secret.from ? 404 : 403 })
+      }
+    })
+
+    test('a trusted Amp agent gets the secrets of whoever started the thread, when they allow it', async () => {
+      const mate = await joinTeam('e2e-mate')
+      await mate.api('/api/user/secrets', { method: 'POST', body: { key: 'MATE_AGENT', value: 'mate', inOwnAgents: true } })
+      await mate.api('/api/user/secrets', { method: 'POST', body: { key: 'MATE_PRIVATE', value: 'no' } })
+      const { id } = await trust('amp:user:u7:project:p7')
+      const start = async (claims: Record<string, unknown>) => {
+        const { body } = await login(await ampToken({
+          sub: 'user:u7:project:p7', email: 'E2E-mate@shelve.cloud', email_verified: true, thread_non_owner_can_influence: false, ...claims,
+        }))
+        return Object.keys(await sharedWith(body.key))
+      }
+      const own = await start({})
+      expect(own).toContain('MATE_AGENT')
+      expect(own).toContain('LAYER_TEAM')
+      expect(own).not.toContain('MATE_PRIVATE')
+      // Never those of the admin whose name the key carries.
+      expect(own).not.toContain('OWN_SAVED')
+
+      for (const claims of [{ email_verified: false }, { thread_non_owner_can_influence: true }, { thread_non_owner_can_influence: undefined }, { email: 'e2e-stranger@shelve.cloud' }, { email: undefined }])
+        expect(await start(claims), JSON.stringify(claims)).not.toContain('MATE_AGENT')
+      await ctx.api(`/api/teams/${ctx.teamSlug}/agents/${id}`, { method: 'DELETE' })
+    })
+
+    test('a team secret changes for every project at once, within the roles and protections of variables', async () => {
+      const [development] = ctx.environmentIds as [number]
+      const mate = await joinTeam('e2e-mate')
+      const projects = await ctx.api<{ id: number, name: string }[]>(`/api/teams/${ctx.teamSlug}/projects`)
+      const shop = projects.find(({ name }) => name === 'Shop')!.id
+      const locked = projects.find(({ name }) => name === 'Locked')!.id
+      const key = await loginKey()
+      const values = async (projectId: number, environmentId = development) =>
+        (await (await request(`/api/teams/${ctx.teamSlug}/projects/${projectId}/variables/env/${environmentId}?shared=true`, key)).json() as { key: string, value: string }[])
+          .find(variable => variable.key === 'ROTATED')?.value
+
+      const { id } = await mate.api<{ id: number }>(secretsPath(), {
+        method: 'POST', body: { key: 'ROTATED', projectIds: [ctx.projectId, shop], values: [{ environmentId: development, value: 'v1' }, { environmentId: production, value: 'live' }] },
+      })
+      expect([await values(ctx.projectId), await values(shop), await values(shop, production)]).toEqual(['v1', 'v1', 'live'])
+
+      const rotate = (body: Record<string, unknown>, api = ctx.api) => api(`${secretsPath()}/${id}`, { method: 'PUT', body })
+      const change = { projectIds: [ctx.projectId, shop], values: [{ environmentId: development, value: 'v2' }] }
+      await expect(rotate(change, mate.api)).rejects.toMatchObject({ statusCode: 403 })
+      await rotate(change)
+      expect([await values(ctx.projectId), await values(shop), await values(shop, production)]).toEqual(['v2', 'v2', 'live'])
+
+      // The protected project would get the values that are already there.
+      await expect(rotate({ projectIds: [shop, locked], values: [] })).rejects.toMatchObject({ statusCode: 403 })
+      await rotate({ projectIds: [shop], values: [{ environmentId: production, value: null }] })
+      expect([await values(ctx.projectId), await values(shop), await values(shop, production)]).toEqual([undefined, 'v2', undefined])
+
+      const listed = await ctx.api<Record<string, unknown>[]>(secretsPath())
+      expect(listed.find(secret => secret.id === id)).toMatchObject({ key: 'ROTATED', projectIds: [shop], environmentIds: [development] })
+      expect(JSON.stringify(listed)).not.toContain('value')
+      await expect(ctx.api(secretsPath(), { method: 'POST', body: { key: 'ROTATED', projectIds: [], values: [] } })).rejects.toMatchObject({ statusCode: 409 })
+
+      const stranger = authedFetch((await seedUser({ username: 'e2e-stranger', email: 'e2e-stranger@shelve.cloud' })).cookie)
+      await expect(stranger(secretsPath())).rejects.toMatchObject({ statusCode: 403 })
+      const strangerTeam = (await stranger<{ slug: string }[]>('/api/teams'))[0]!.slug
+      await expect(stranger(`/api/teams/${strangerTeam}/secrets/${id}`, { method: 'PUT', body: change })).rejects.toMatchObject({ statusCode: 404 })
+      await expect(stranger(`/api/teams/${strangerTeam}/secrets`, { method: 'POST', body: { key: 'REACH', projectIds: [shop], values: [] } })).rejects.toMatchObject({ statusCode: 404 })
+
+      await expect(mate.api(`${secretsPath()}/${id}`, { method: 'DELETE' })).rejects.toMatchObject({ statusCode: 403 })
+      await ctx.api(`${secretsPath()}/${id}`, { method: 'DELETE' })
+      expect(await values(shop)).toBeUndefined()
     })
   })
 }

@@ -23,6 +23,8 @@ let logins: Record<string, string>[]
 /** What the fake Shelve server answers to an agent login. */
 let answer: () => Answer
 let asked: Record<string, any>[]
+/** The key each request for a link was sent with. */
+let askedWith: (string | undefined)[]
 /** What it answers when the CLI asks for a link, and when it checks on one. */
 let link: () => Answer
 let poll: () => Answer
@@ -78,16 +80,18 @@ beforeEach(async () => {
   servers = []
   logins = []
   asked = []
+  askedWith = []
   link = (): Answer => ({ status: 404, body: {} })
   poll = (): Answer => ({ status: 200, body: { status: 'pending' } })
   answer = (): Answer => issued('agent-key')
-  const server = await listen((path, body) => {
+  const server = await listen((path, body, headers) => {
     if (path === '/api/auth/agent') {
       logins.push(JSON.parse(body))
       return answer()
     }
     if (path === '/api/auth/device') {
       asked.push(JSON.parse(body).agent)
+      askedWith.push(headers.authorization)
       return link()
     }
     if (path === '/api/auth/device/token') return poll()
@@ -293,6 +297,8 @@ describe('asking for approval', () => {
     poll = (): Answer => ({ status: 200, body: { status: 'pending' } })
     await expect(ask(['STRIPE_KEY'])).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED', context: { link: 'https://shelve.test/2', number: 73 } })
     expect(asked[1]!.secrets).toEqual(['STRIPE_KEY'])
+    // The new key replaces the current one, so the server must know what that one reads.
+    expect(askedWith).toEqual([undefined, 'Bearer first-key'])
     expect(await loadConfig()).toMatchObject({ token: 'first-key' })
 
     poll = (): Answer => ({ status: 403, body: {} })

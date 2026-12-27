@@ -1,6 +1,9 @@
-import { randomBytes } from 'node:crypto'
+import { hkdfSync, randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { isNull } from 'drizzle-orm'
+
+/** Who a value outside a project belongs to. */
+export type SecretOwner = `team:${number}` | `user:${number}`
 
 /**
  * Two-tier encryption (envelope encryption):
@@ -90,6 +93,22 @@ export class EncryptionService {
       if (!isProjectKey) throw err
       return await unseal(ciphertext, this.kek) as string
     }
+  }
+
+  /**
+   * Encrypts a value that belongs to a team or a person instead of a project. Its key is derived from the KEK
+   * for that owner, so one owner's ciphertext can't be read as another's.
+   */
+  encryptFor(owner: SecretOwner, value: string): Promise<string> {
+    return seal(value, this.ownerKey(owner))
+  }
+
+  async decryptFor(owner: SecretOwner, ciphertext: string): Promise<string> {
+    return await unseal(ciphertext, this.ownerKey(owner)) as string
+  }
+
+  private ownerKey(owner: SecretOwner): string {
+    return Buffer.from(hkdfSync('sha256', this.kek, '', `shelve:${owner}`, 32)).toString('base64')
   }
 
 }

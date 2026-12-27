@@ -125,6 +125,15 @@ function assertNotExpired(row: { expiresAt: Date, status: string }) {
   }
 }
 
+/** The approver's own secrets the agent's current key reads. A new key replaces it, so they would be lost otherwise. */
+async function getCurrentPersonalSecrets(event: H3Event): Promise<ApiKeyScopes['personalSecrets']> {
+  const key = getRequestHeader(event, 'authorization')?.match(/^bearer (.+)$/i)?.[1]
+  const current = key && await authenticateApiKey(key.trim(), event).catch(() => undefined)
+  const personal = current ? current.apiKey.scopes.personalSecrets : undefined
+  // A person's own login reads all of theirs, which is never for an agent.
+  return personal?.names && personal
+}
+
 async function createAgentRequest(event: H3Event, { token, ...input }: AgentRequestInput): Promise<CliAgentRequest> {
   const verified = token ? await verifyAgentToken(token, getAppOrigin(event)) : null
   const choices = new Set<number>()
@@ -137,6 +146,7 @@ async function createAgentRequest(event: H3Event, { token, ...input }: AgentRequ
     run: verified?.run ?? null,
     number: numbers[randomInt(numbers.length)]!,
     choices: numbers,
+    personalSecrets: await getCurrentPersonalSecrets(event),
   }
 }
 
@@ -308,7 +318,8 @@ export async function approveDeviceAuth(event: H3Event, user: User, userCode: st
 
   return approveRequest(event, user, row, {
     name: cliTokenName(row.clientMeta),
-    scopes,
+    // Only this login: a key made by hand often ends up in CI, where nobody's own secrets belong.
+    scopes: { ...scopes, personalSecrets: { userId: user.id } },
     expiresInSeconds: CLI_TOKEN_EXPIRES_SECONDS,
     source: 'cli-device-flow',
   })
@@ -332,6 +343,11 @@ async function requireAgentTarget(event: H3Event, agent: CliAgentRequest, minRol
   return { user, team, project, environment }
 }
 
+/** The approver's own secrets the agent keeps. Another member's approval drops them. */
+function keptNames({ personalSecrets }: CliAgentRequest, user: Pick<User, 'id'>): string[] {
+  return personalSecrets?.userId === user.id ? personalSecrets.names ?? [] : []
+}
+
 /** What only a member of the agent's team may see of its request: the names its app needs, and what the project holds. */
 export async function getRequestedSecrets(event: H3Event, userCode: string) {
   const { agent } = await findAgentRequest(userCode)
@@ -340,7 +356,7 @@ export async function getRequestedSecrets(event: H3Event, userCode: string) {
     where: and(eq(schema.trustedAgents.projectId, target.project.id), eq(schema.trustedAgents.identity, agent.identity)),
     columns: { id: true },
   })
-  return { trusted: !!trusted, ...await describeSecrets(target, agent.secrets) }
+  return { trusted: !!trusted, kept: keptNames(agent, target.user), ...await describeSecrets(target, agent.secrets) }
 }
 
 /**
@@ -360,7 +376,7 @@ export async function allowAgent(event: H3Event, userCode: string, { number, alw
 
   const target = await requireAgentTarget(event, agent, always ? TeamRole.ADMIN : TeamRole.MEMBER)
   const { user, team, project, environment } = target
-  await saveSecrets(event, target, agent.secrets, secrets)
+  const names = [...new Set([...keptNames(agent, user), ...await saveSecrets(event, target, agent.secrets, secrets)])]
 
   const trusted = always
     ? await trustAgent(event, { identity: agent.identity!, team, project, environments: [environment], user })
@@ -368,7 +384,13 @@ export async function allowAgent(event: H3Event, userCode: string, { number, alw
 
   return approveRequest(event, user, row, {
     name: agent.name.slice(0, 25),
-    scopes: { permissions: ['read'], teamIds: [team.id], projectIds: [project.id], environmentIds: [environment.id] },
+    scopes: {
+      permissions: ['read'],
+      teamIds: [team.id],
+      projectIds: [project.id],
+      environmentIds: [environment.id],
+      ...(names.length && { personalSecrets: { userId: user.id, names } }),
+    },
     expiresInSeconds: AGENT_KEY_EXPIRES_SECONDS,
     source: 'agent-approval',
     trustedAgentId: trusted?.id,

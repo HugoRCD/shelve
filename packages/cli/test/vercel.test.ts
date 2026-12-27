@@ -34,7 +34,7 @@ beforeEach(async () => {
         },
         '/api/teams/acme/projects/name/My%20App': () => ({ status: 200, body: { id: 7 } }),
         '/api/teams/acme/environments/preview': () => ({ status: 200, body: { id: 9 } }),
-        '/api/teams/acme/projects/7/variables/env/9': () => ({ status: 200, body: variables }),
+        '/api/teams/acme/projects/7/variables/env/9?shared=true': () => ({ status: 200, body: variables }),
       }
       const signedIn = req.url === '/api/auth/agent' || req.headers.authorization === `Bearer key-${logins.length}`
       const { status, body: answer } = signedIn ? answers[req.url!]?.() ?? { status: 404, body: {} } : { status: 401, body: {} }

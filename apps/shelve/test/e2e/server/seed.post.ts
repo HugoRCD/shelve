@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
   const [user] = await db.insert(schema.users).values({
     username: body.username || 'test-user',
     email: body.email || 'test@shelve.cloud',
+    emailVerified: body.emailVerified ?? false,
     authType: AuthType.EMAIL,
   }).onConflictDoUpdate({
     target: [schema.users.email],

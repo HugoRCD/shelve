@@ -15,7 +15,7 @@ export interface E2EContext {
   cliTmpDir: string | undefined
 }
 
-export async function seedUser(data?: { username?: string; email?: string }) {
+export async function seedUser(data?: { username?: string; email?: string; emailVerified?: boolean }) {
   const response = await fetch(url('/api/_test/seed'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

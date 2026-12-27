@@ -14,6 +14,8 @@ type AgentProvider = {
   /** Why `identity` can be null, for the agent's operator. */
   requirement: string
   run: (claims: JWTPayload) => unknown
+  /** The verified email of the person who started the agent, when nobody else can steer it. */
+  startedBy?: (claims: JWTPayload) => unknown
 }
 
 const PROVIDERS: Record<string, AgentProvider> = {
@@ -27,6 +29,7 @@ const PROVIDERS: Record<string, AgentProvider> = {
     identity: ({ sub, token_use: use }) => use === 'exchanged' && sub ? sub : null,
     requirement: 'the orb must belong to an Amp project',
     run: claims => claims.thread_id,
+    startedBy: claims => claims.email_verified === true && claims.thread_non_owner_can_influence === false ? claims.email : null,
   },
   // https://cursor.com/docs/cloud-agent/identity
   cursor: {
@@ -88,6 +91,7 @@ export type AgentIdentity = {
   identity: string
   label: string
   run: string | null
+  startedBy: string | null
 }
 
 export function isAgentIdentity(identity: string): boolean {
@@ -136,5 +140,11 @@ export async function verifyAgentToken(token: string, audience: string): Promise
     throw createError({ statusCode: 403, statusMessage: `${provider.label} cannot be trusted: ${provider.requirement}` })
   }
   const run = provider.run(claims)
-  return { identity: `${name}:${subject}`, label: provider.label, run: typeof run === 'string' ? run.slice(0, 128) : null }
+  const startedBy = provider.startedBy?.(claims)
+  return {
+    identity: `${name}:${subject}`,
+    label: provider.label,
+    run: typeof run === 'string' ? run.slice(0, 128) : null,
+    startedBy: typeof startedBy === 'string' ? startedBy : null,
+  }
 }

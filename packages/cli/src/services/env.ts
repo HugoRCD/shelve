@@ -140,9 +140,13 @@ export class EnvService extends BaseService {
     })
   }
 
-  static getEnvVariables(input: GetEnvVariables & { quiet?: boolean }): Promise<EnvVarExport[]> {
-    const { project, environmentId, slug, quiet } = input
-    const endpoint = `/teams/${slug}/projects/${project.id}/variables/env/${environmentId}`
+  /**
+   * @param input.shared - Adds the secrets the team shares and the user's own. Only to run code with them:
+   * anything that writes or compares values must see the project's alone, or it would copy the others into it.
+   */
+  static getEnvVariables(input: GetEnvVariables & { quiet?: boolean, shared?: boolean }): Promise<EnvVarExport[]> {
+    const { project, environmentId, slug, quiet, shared } = input
+    const endpoint = `/teams/${slug}/projects/${project.id}/variables/env/${environmentId}${shared ? '?shared=true' : ''}`
     if (quiet) return this.request<EnvVarExport[]>(endpoint)
     return this.withLoading('Fetch variables', () => this.request<EnvVarExport[]>(endpoint))
   }

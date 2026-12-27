@@ -19,7 +19,14 @@ const { user } = useAuth()
 const always = ref(false)
 const pending = ref<number | 'deny'>()
 
-type Fill = { value: string } | { fromProjectId: number; projectName: string }
+type Audience = 'project' | 'team' | 'you'
+type Fill = { value: string } | { fromProjectId: number; projectName: string } | { from: 'team' | 'you' }
+
+const audiences: Record<Audience, { short: string; label: string; icon: string }> = {
+  project: { short: 'Project', label: 'Everyone on this project', icon: 'lucide:folder' },
+  team: { short: 'Team', label: 'The team, to use in other projects too', icon: 'lucide:users' },
+  you: { short: 'Only me', label: 'Only me, in all my projects', icon: 'lucide:user' },
+}
 
 const { data: needs, refresh: refreshNeeds } = useFetch('/api/auth/device/secrets', { query: { user_code: props.userCode } })
 const missing = computed(() => needs.value?.secrets.filter(({ exists }) => !exists) ?? [])
@@ -33,14 +40,49 @@ const typed = (key: string) => {
 }
 const reused = (key: string) => {
   const fill = fills.value[key]
-  return fill && 'fromProjectId' in fill ? fill.projectName : undefined
+  if (!fill || 'value' in fill) return
+  if ('from' in fill) return fill.from === 'you' ? 'Your own' : 'From the team'
+  return `From ${fill.projectName}`
 }
+// Who can use a typed value.
+const audience = ref<Record<string, Audience>>({})
+const audienceOf = (key: string) => audience.value[key] ?? 'project'
+const audienceItems = (key: string) => (Object.keys(audiences) as Audience[])
+  .filter(name => name !== 'you' || needs.value?.personal)
+  .map(name => ({
+    label: audiences[name].label,
+    icon: audiences[name].icon,
+    type: 'checkbox' as const,
+    checked: audienceOf(key) === name,
+    onSelect: () => {
+      audience.value[key] = name
+    },
+  }))
+type Source = NonNullable<typeof needs.value>['secrets'][number]['sources'][number]
+const sourceItems = (key: string, sources: Source[]) => sources.map(source => 'from' in source
+  ? {
+    label: source.from === 'you' ? 'My own secret' : 'The team\'s secret',
+    icon: audiences[source.from].icon,
+    onSelect: () => {
+      fills.value[key] = { from: source.from }
+    },
+  }
+  : {
+    label: `Copy from ${source.projectName}`,
+    icon: 'lucide:copy',
+    onSelect: () => {
+      fills.value[key] = { fromProjectId: source.projectId, projectName: source.projectName }
+    },
+  })
 const secrets = computed(() => missing.value.flatMap(({ key }) => {
   const fill = fills.value[key]
   if (!fill) return []
   if ('fromProjectId' in fill) return [{ key, fromProjectId: fill.fromProjectId }]
-  return fill.value.trim() ? [{ key, value: fill.value }] : []
+  if ('from' in fill) return [{ key, from: fill.from }]
+  return fill.value.trim() ? [{ key, value: fill.value, for: audienceOf(key) }] : []
 }))
+const usesOwn = computed(() => !!needs.value?.kept.length
+  || secrets.value.some(secret => ('from' in secret && secret.from === 'you') || ('for' in secret && secret.for === 'you')))
 
 const { data: teams, status } = useFetch<Team[]>('/api/teams')
 const team = computed(() => teams.value?.find(({ slug }) => slug === props.request.team))
@@ -128,10 +170,10 @@ async function deny() {
           </h2>
           <p class="text-sm text-muted">
             <template v-if="needs?.writable && missing.length === 1">
-              Add it if the app needs it. It's saved for the whole team and never goes through your chat.
+              Add it if the app needs it, and pick who can use it. It never goes through your chat.
             </template>
             <template v-else-if="needs?.writable">
-              Add the ones the app needs. They're saved for the whole team and never go through your chat.
+              Add the ones the app needs, and pick who can use each. They never go through your chat.
             </template>
             <template v-else>
               This project protects {{ request.environment }}, so nothing can be added here.
@@ -139,7 +181,7 @@ async function deny() {
           </p>
         </div>
         <!-- The padding keeps focus rings from being cut off by the scroll area. -->
-        <ul class="-mx-1 max-h-60 space-y-3 overflow-y-auto p-1">
+        <ul class="-mx-1 max-h-68 space-y-3 overflow-y-auto p-1">
           <li v-for="{ key, sources } in missing" :key class="space-y-1">
             <label :for="`secret-${key}`" class="block break-all font-mono text-xs">{{ key }}</label>
             <div v-if="needs?.writable" class="flex gap-2">
@@ -151,8 +193,8 @@ async function deny() {
                 color="neutral"
                 class="min-w-0 justify-between rounded-none"
                 trailing-icon="lucide:x"
-                :label="`From ${reused(key)}`"
-                :aria-label="`${key} comes from ${reused(key)}. Remove`"
+                :label="reused(key)"
+                :aria-label="`${key}: ${reused(key)}. Remove`"
                 :disabled="pending !== undefined"
                 @click="delete fills[key]"
               />
@@ -167,12 +209,20 @@ async function deny() {
                   :disabled="pending !== undefined"
                   @update:model-value="fills[key] = { value: String($event) }"
                 />
+                <UDropdownMenu :items="audienceItems(key)" :content="{ align: 'end' }">
+                  <UButton
+                    variant="outline"
+                    color="neutral"
+                    class="shrink-0 rounded-none"
+                    trailing-icon="lucide:chevron-down"
+                    :label="audiences[audienceOf(key)].short"
+                    :aria-label="`Who can use ${key}: ${audiences[audienceOf(key)].short}`"
+                    :disabled="pending !== undefined"
+                  />
+                </UDropdownMenu>
                 <UDropdownMenu
                   v-if="sources.length"
-                  :items="sources.map(({ projectId, projectName }) => ({
-                    label: projectName,
-                    onSelect: () => { fills[key] = { fromProjectId: projectId, projectName } },
-                  }))"
+                  :items="sourceItems(key, sources)"
                   :content="{ align: 'end' }"
                   :ui="{ content: 'max-h-60 max-w-64' }"
                 >
@@ -181,8 +231,8 @@ async function deny() {
                     color="neutral"
                     class="shrink-0 rounded-none"
                     trailing-icon="lucide:chevron-down"
-                    label="Reuse from"
-                    :aria-label="`Reuse ${key} from another project`"
+                    label="Reuse"
+                    :aria-label="`Reuse a value for ${key}`"
                     :disabled="pending !== undefined"
                   />
                 </UDropdownMenu>
@@ -227,8 +277,11 @@ async function deny() {
             v-if="canTrust"
             v-model="always"
             label="Don't ask again for this agent"
-            description="Every agent with this identity can read these secrets until you remove it in Team → Agents."
+            :description="`Every agent with this identity can read these secrets until you remove it in Team → Agents.${usesOwn ? ' Your own secrets stay limited to these 24 hours.' : ''}`"
           />
+          <p v-if="needs?.kept.length" class="truncate text-sm text-muted" :title="needs.kept.join(', ')">
+            Still uses your own: {{ needs.kept.join(', ') }}
+          </p>
         </div>
         <UButton
           block

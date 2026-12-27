@@ -21,6 +21,10 @@ function environmentLabel(id: number | undefined, maps: AuditLookupMaps, meta?: 
   return 'environment'
 }
 
+function projectNames(meta: Record<string, unknown>): string {
+  return Array.isArray(meta.projects) && meta.projects.length ? meta.projects.join(', ') : 'no project yet'
+}
+
 export function buildSummary(log: AuditLog, maps: AuditLookupMaps): string {
   const meta = log.metadata ?? {}
   const resourceId = log.resourceId ? Number(log.resourceId) : undefined
@@ -50,6 +54,12 @@ export function buildSummary(log: AuditLog, maps: AuditLookupMaps): string {
       if (!keys) return `Deleted a variable in ${project}`
       return `Deleted ${keys.length} variable${keys.length === 1 ? '' : 's'} in ${project}`
     }
+    case 'secret.create':
+      return `Shared secret ${meta.key} with ${projectNames(meta)}`
+    case 'secret.update':
+      return `Updated team secret ${meta.key}`
+    case 'secret.delete':
+      return `Deleted team secret ${meta.key}`
     case 'token.create':
       return `Created API key ${meta.name ?? maps.apiKeys.get(resourceId!)?.name ?? ''}`.trim()
     case 'token.delete':
@@ -75,8 +85,14 @@ export function buildSummary(log: AuditLog, maps: AuditLookupMaps): string {
       return `Created environment ${meta.name ?? maps.environments.get(resourceId!)?.name ?? ''}`.trim()
     case 'environment.update': {
       const name = meta.name ?? maps.environments.get(resourceId!)?.name ?? ''
+      if (meta.isProduction !== undefined) {
+        const renamed = meta.previousName !== name ? `, renamed from ${meta.previousName}` : ''
+        return `${meta.isProduction ? 'Marked' : 'Unmarked'} environment ${name} as production${renamed}`
+      }
       return meta.previousName ? `Renamed environment ${meta.previousName} to ${name}` : `Renamed environment to ${name}`.trim()
     }
+    case 'environment.review':
+      return `Confirmed as not production: ${Array.isArray(meta.environments) ? meta.environments.join(', ') : 'the unmarked environments'}`
     case 'environment.delete':
       return `Deleted environment ${meta.name ?? maps.environments.get(resourceId!)?.name ?? ''}`.trim()
     case 'team.member.invite':

@@ -32,6 +32,11 @@ const items = computed(() => [
     value: 'settings'
   },
   {
+    label: 'Secrets',
+    icon: 'lucide:lock-keyhole',
+    value: 'secrets'
+  },
+  {
     label: 'API keys',
     icon: 'nucleo:key',
     value: 'api-keys',
@@ -66,6 +71,8 @@ const sectionDescription = computed(() => {
   switch (activeTab.value) {
     case 'api-keys':
       return 'See the API keys that reach this team, and revoke them.'
+    case 'secrets':
+      return 'Share one value between several projects.'
     case 'agents':
       return 'Let cloud agents read secrets without an API key.'
     case 'audit-logs':

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { secretValueSchema } from '~~/server/db/zod'
 import { allowAgent } from '~~/server/services/cli-device-auth'
 
 const bodySchema = z.object({
@@ -6,8 +7,9 @@ const bodySchema = z.object({
   number: z.number().int(),
   always: z.boolean().default(false),
   secrets: z.array(z.union([
-    z.object({ key: z.string().min(1), value: z.string().trim().min(1) }),
+    z.object({ key: z.string().min(1), value: secretValueSchema, for: z.enum(['project', 'team', 'you']).default('project') }),
     z.object({ key: z.string().min(1), fromProjectId: z.number().int() }),
+    z.object({ key: z.string().min(1), from: z.enum(['team', 'you']) }),
   ])).max(100).default([])
     .refine(secrets => new Set(secrets.map(({ key }) => key)).size === secrets.length, 'Each secret can only be added once'),
 })

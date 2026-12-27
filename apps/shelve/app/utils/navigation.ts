@@ -29,6 +29,12 @@ export function getNavigation(where: Where, teamSlug?: string): Navigation[] {
     case 'user':
       return [
         {
+          name: 'My secrets',
+          to: '/user/secrets',
+          icon: 'lucide:lock-keyhole',
+          title: 'My secrets',
+        },
+        {
           name: 'API Keys',
           to: '/user/api-keys',
           icon: 'nucleo:key',

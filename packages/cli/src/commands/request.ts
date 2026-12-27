@@ -34,7 +34,7 @@ export default defineCommand({
     const { slug } = config
     const project = await ProjectService.getProjectByName(config.project, slug, false, false)
     const { id: environmentId } = await EnvironmentService.getEnvironment(slug, env)
-    const variables = await EnvService.getEnvVariables({ project, environmentId, slug })
+    const variables = await EnvService.getEnvVariables({ project, environmentId, slug, shared: true })
     const missing = names.filter(name => !variables.some(({ key }) => key === name))
     cliSuccess(
       { env, added: names.filter(name => !missing.includes(name)), missing },

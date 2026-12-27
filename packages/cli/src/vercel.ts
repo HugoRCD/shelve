@@ -61,6 +61,6 @@ export async function getSecrets({ team, project, environment, url = 'https://ap
     request<Project>(`${teamUrl}/projects/name/${encodeURIComponent(project)}`, init),
     request<Environment>(`${teamUrl}/environments/${encodeURIComponent(environment)}`, init),
   ])
-  const variables = await request<EnvVarExport[]>(`${teamUrl}/projects/${projectId}/variables/env/${environmentId}`, init)
+  const variables = await request<EnvVarExport[]>(`${teamUrl}/projects/${projectId}/variables/env/${environmentId}?shared=true`, init)
   return Object.fromEntries(variables.map(({ key, value }) => [key, value]))
 }

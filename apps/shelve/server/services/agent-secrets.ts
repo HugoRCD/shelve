@@ -1,19 +1,31 @@
 import type { H3Event } from 'h3'
 import { and, eq, inArray } from 'drizzle-orm'
-import type { Environment, Project, ShelveSyncConfig, Team } from '@types'
+import type { Environment, Project, ShelveSyncConfig, Team, User } from '@types'
 import { resolveSyncPolicy } from '@types'
 import { logAudit } from './audit'
 import { EncryptionService } from './encryption'
+import { allowsPersonalSecrets, createPersonalSecret, createTeamSecret, listPersonalSecrets, listTeamSecrets, updateTeamSecret } from './shared-secrets'
 import { VariablesService } from './variables'
 
 type SecretsTarget = {
+  user: Pick<User, 'id'>
   team: Pick<Team, 'id'>
   project: Pick<Project, 'id' | 'name'> & { syncPolicy: ShelveSyncConfig | null }
-  environment: Pick<Environment, 'id' | 'name'>
+  environment: Pick<Environment, 'id' | 'name' | 'isProduction'>
 }
 
-/** A missing secret the approver fills in: typed, or copied from another project of the team. */
-export type SecretInput = { key: string } & ({ value: string } | { fromProjectId: number })
+/**
+ * A missing secret the approver fills in: typed for whoever may use it, copied from another project of the team,
+ * or one that the team or the approver already has.
+ */
+export type SecretInput = { key: string } & (
+  | { value: string, for: 'project' | 'team' | 'you' }
+  | { fromProjectId: number }
+  | { from: 'team' | 'you' }
+)
+
+/** What the approver can pick for a missing secret instead of typing it. */
+export type SecretSource = { from: 'team' | 'you' } | { projectId: number, projectName: string }
 
 /** Where the team already has a value for these names. Only in the same environment, so development never gets a production value. */
 function findValues({ team, environment }: SecretsTarget, names: string[]) {
@@ -34,22 +46,49 @@ function findValues({ team, environment }: SecretsTarget, names: string[]) {
     .orderBy(schema.projects.name)
 }
 
-/** Which of `names` the project has, and which other projects could provide the missing ones. No values. */
+/** Everything the target's project, team and approver have for `names`. */
+async function lookUp(target: SecretsTarget, names: string[]) {
+  const { user, team, project, environment } = target
+  const values = names.length ? await findValues(target, names) : []
+  const teamSecrets = (await listTeamSecrets(team.id)).filter(({ key }) => names.includes(key))
+  const personal = allowsPersonalSecrets(environment, project.syncPolicy)
+  const own = personal ? (await listPersonalSecrets(user.id)).map(({ key }) => key) : []
+
+  const environments = await db.query.environments.findMany({ where: eq(schema.environments.teamId, team.id), columns: { id: true, name: true } })
+  const isProtected = (id: number) =>
+    !resolveSyncPolicy(environments.find(environment => environment.id === id)?.name ?? '', project.syncPolicy).allowPush
+
+  return {
+    values,
+    teamSecrets,
+    personal,
+    describe(key: string): { exists: boolean, sources: SecretSource[] } {
+      const shared = teamSecrets.find(secret => secret.key === key && secret.environmentIds.includes(environment.id))
+      const found = values.filter(value => value.key === key)
+      if (shared?.projectIds.includes(project.id) || found.some(({ projectId }) => projectId === project.id)) return { exists: true, sources: [] }
+      return {
+        exists: false,
+        sources: [
+          ...(own.includes(key) ? [{ from: 'you' as const }] : []),
+          // Linking brings the secret's other environments too, so a project that protects one of them can't be linked here.
+          ...(shared && !shared.environmentIds.some(isProtected) ? [{ from: 'team' as const }] : []),
+          ...found.map(({ projectId, projectName }) => ({ projectId, projectName })),
+        ],
+      }
+    },
+  }
+}
+
+/** Which of `names` the project has, and who could provide the missing ones. No values. */
 export async function describeSecrets(target: SecretsTarget, names: string[]) {
-  const found = names.length ? await findValues(target, names) : []
+  const { personal, describe } = await lookUp(target, names)
   const { allowPush } = resolveSyncPolicy(target.environment.name, target.project.syncPolicy ?? undefined)
   return {
     /** False when the project protects this environment. */
     writable: allowPush,
-    secrets: names.map((key) => {
-      const values = found.filter(value => value.key === key)
-      const exists = values.some(({ projectId }) => projectId === target.project.id)
-      return {
-        key,
-        exists,
-        sources: exists ? [] : values.map(({ projectId, projectName }) => ({ projectId, projectName })),
-      }
-    }),
+    /** Whether the approver's own secrets can be used here. Never in production. */
+    personal,
+    secrets: names.map(key => ({ key, ...describe(key) })),
   }
 }
 
@@ -58,49 +97,81 @@ export async function describeSecrets(target: SecretsTarget, names: string[]) {
  * so an agent's request can never replace one.
  *
  * @param requested - The names the agent asked for. No other name can be saved.
+ * @returns The names of the approver's own secrets the agent may read
  */
-export async function saveSecrets(event: H3Event, target: SecretsTarget, requested: string[], inputs: SecretInput[]): Promise<void> {
-  if (!inputs.length) return
-  const { team, project, environment } = target
+export async function saveSecrets(event: H3Event, target: SecretsTarget, requested: string[], inputs: SecretInput[]): Promise<string[]> {
+  if (!inputs.length) return []
+  const { user, team, project, environment } = target
   const unknown = inputs.filter(({ key }) => !requested.includes(key))
   if (unknown.length) throw createError({ statusCode: 400, statusMessage: `The agent didn't ask for ${unknown.map(({ key }) => key).join(', ')}` })
   await assertPushAllowedForEnvironmentIds([environment.id], team.id, project.id)
 
-  const found = await findValues(target, inputs.map(({ key }) => key))
-  const existing = found.filter(({ projectId }) => projectId === project.id)
+  const { values, teamSecrets, personal, describe } = await lookUp(target, inputs.map(({ key }) => key))
+  const existing = inputs.filter(({ key }) => describe(key).exists)
   if (existing.length) {
     throw createError({ statusCode: 409, statusMessage: `${existing.map(({ key }) => key).join(', ')} already has a value` })
   }
 
+  // Everything that can be refused is checked before the first write.
   const encryption = new EncryptionService(event)
   const variables: { key: string, value: string }[] = []
   const reusedFrom: Record<string, string> = {}
+  const forTeam: { key: string, value?: string }[] = []
+  const forYou: { key: string, value?: string }[] = []
   for (const input of inputs) {
-    if ('value' in input) {
-      variables.push(input)
-      continue
+    const { key } = input
+    const { sources } = describe(key)
+    const has = (from: 'team' | 'you') => sources.some(source => 'from' in source && source.from === from)
+    if ('fromProjectId' in input) {
+      const source = values.find(value => value.key === key && value.projectId === input.fromProjectId)
+      if (!source) throw createError({ statusCode: 404, statusMessage: `${key} is no longer in the project you picked` })
+      variables.push({ key, value: await encryption.decrypt(source.projectId, source.value) })
+      reusedFrom[key] = source.projectName
+    } else if ('from' in input) {
+      if (!has(input.from)) throw createError({ statusCode: 404, statusMessage: `${key} can't be used here anymore` })
+      ;(input.from === 'team' ? forTeam : forYou).push({ key })
+    } else if (input.for === 'project') {
+      variables.push({ key, value: input.value })
+    } else if (input.for === 'team') {
+      if (teamSecrets.some(secret => secret.key === key && secret.environmentIds.includes(environment.id))) {
+        throw createError({ statusCode: 409, statusMessage: `The team already shares ${key}` })
+      }
+      forTeam.push({ key, value: input.value })
+    } else {
+      if (!personal) throw createError({ statusCode: 403, statusMessage: 'Your own secrets can\'t be used in this environment' })
+      if (has('you')) throw createError({ statusCode: 409, statusMessage: `You already have your own ${key}` })
+      forYou.push({ key, value: input.value })
     }
-    const source = found.find(({ key, projectId }) => key === input.key && projectId === input.fromProjectId)
-    if (!source) throw createError({ statusCode: 404, statusMessage: `${input.key} is no longer in the project you picked` })
-    variables.push({ key: input.key, value: await encryption.decrypt(source.projectId, source.value) })
-    reusedFrom[input.key] = source.projectName
   }
 
-  const variablesService = new VariablesService(event)
-  await variablesService.createVariables(event, { projectId: project.id, autoUppercase: false, environmentIds: [environment.id], variables })
-  variablesService.incrementStatAsync(team.id, 'push')
+  for (const { key, value } of forTeam) {
+    const added = value === undefined ? [] : [{ environmentId: environment.id, value }]
+    const secret = teamSecrets.find(secret => secret.key === key)
+    if (secret) await updateTeamSecret(event, team, secret.id, { projectIds: [...new Set([...secret.projectIds, project.id])], values: added })
+    else await createTeamSecret(event, team, key, { projectIds: [project.id], values: added })
+  }
+  for (const { key, value } of forYou) {
+    if (value !== undefined) await createPersonalSecret(event, user.id, { key, value })
+  }
 
-  await logAudit(event, {
-    teamId: team.id,
-    action: 'variables.create',
-    resourceType: 'project',
-    resourceId: project.id,
-    metadata: {
-      keys: variables.map(({ key }) => key),
-      environmentIds: [environment.id],
-      projectName: project.name,
-      source: 'agent-approval',
-      ...(Object.keys(reusedFrom).length && { reusedFrom }),
-    },
-  })
+  if (variables.length) {
+    const variablesService = new VariablesService(event)
+    await variablesService.createVariables(event, { projectId: project.id, autoUppercase: false, environmentIds: [environment.id], variables })
+    variablesService.incrementStatAsync(team.id, 'push')
+
+    await logAudit(event, {
+      teamId: team.id,
+      action: 'variables.create',
+      resourceType: 'project',
+      resourceId: project.id,
+      metadata: {
+        keys: variables.map(({ key }) => key),
+        environmentIds: [environment.id],
+        projectName: project.name,
+        source: 'agent-approval',
+        ...(Object.keys(reusedFrom).length && { reusedFrom }),
+      },
+    })
+  }
+  return forYou.map(({ key }) => key)
 }

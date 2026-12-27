@@ -193,8 +193,11 @@ export class AgentApprovalService {
     const secrets = names.length
       ? names
       : readExampleNames(config).filter(name => name.length <= MAX_NAME_LENGTH).slice(0, MAX_NAMES)
+    // The new key replaces the current one, and keeps the approver's own secrets that one reads.
+    const current = readApprovals()[target.id]
     const start = await ofetch<StartResponse>(`${target.base}/api/auth/device`, {
       method: 'POST',
+      headers: current && 'key' in current ? { Authorization: `Bearer ${current.key}` } : undefined,
       body: {
         hostname: hostname(),
         platform: platform(),

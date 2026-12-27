@@ -134,7 +134,9 @@ export default defineCommand({
           project: projectData,
           environmentId: environment.id,
           slug,
+          shared: true,
         })
+        reportShared(variables)
         if (!noCache && token) CacheService.write(cacheInput(envName), token, variables)
         if (noCache) CacheService.removeShared(cacheInput(envName))
       } catch (err) {
@@ -216,6 +218,13 @@ export default defineCommand({
     await new Promise<never>(() => {})
   },
 })
+
+/** A value that isn't the project's own is hard to trace from a teammate's machine, so say where it comes from. */
+function reportShared(variables: EnvVarExport[]): void {
+  const names = (by: EnvVarExport['sharedBy']): string => variables.filter(({ sharedBy }) => sharedBy === by).map(({ key }) => key).join(', ')
+  if (names('team')) cliInfo(`Shared by the team: ${names('team')}`)
+  if (names('you')) cliInfo(`Your own: ${names('you')}`)
+}
 
 type ChildWithFlag = ChildProcess & { __restarting?: boolean }
 
@@ -470,6 +479,7 @@ function startWatch(opts: WatchOpts): void {
         environmentId: opts.environment.id,
         slug: opts.slug,
         quiet: true,
+        shared: true,
       })
       // Every poll, changed or not: an earlier refusal may have deleted the cache.
       if (!opts.noCache && opts.token) CacheService.write(opts.cacheInput(opts.envName), opts.token, next)
