@@ -13,7 +13,7 @@ If it fails with `APPROVAL_REQUIRED`:
 1. Show the user the link **and** the number from the error, exactly as printed.
 2. Run the same command again. It waits up to a minute for the approval, then fails with the same link. If the user hasn't answered, wait for them instead of looping.
 
-If it fails with `APPROVAL_DENIED`, the user refused. Ask them before you try again. With `AGENT_NOT_TRUSTED`, give the user the identity and the link from the error.
+If it fails with `APPROVAL_DENIED`, the user refused. Ask them before you try again. With `UNKNOWN_SERVER`, ask the user whether they trust the server in the error. Never set `SHELVE_URL` without their answer. With `AGENT_NOT_TRUSTED`, give the user the identity and the link from the error.
 
 Don't ask for an API key instead. This access is read-only and covers one environment, so `push` is refused.
 

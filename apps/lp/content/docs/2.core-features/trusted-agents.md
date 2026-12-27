@@ -19,11 +19,17 @@ Commit a [`shelve.json`](/docs/cli#configuration) with your team `slug`, `projec
 3. Pick the number your agent shows.
 4. The agent runs the same command again and gets the secrets.
 
-The agent can read that one environment for 24 hours. It can't change anything. A link works for one hour, and a wrong number refuses the request. Any member of the team can approve.
+The agent can read that one environment for 24 hours. It can't change anything. A link works for one hour, and a wrong number refuses the request.
+
+Any member of the team can approve, except in an environment [marked as production](/docs/core-features/environments#mark-an-environment-as-production). Only an admin or owner can let an agent read that one. A member who opens the link can send it to them, with the number.
 
 ::callout{type="warning"}
-Only approve an agent you started yourself. If someone sends you a link and a number, the request can come from their agent.
+Only approve an agent you know. If someone sends you a link and a number, the request can come from their agent.
 ::
+
+The page also warns you when the request comes from another network than yours. That's expected for an agent in the cloud, or when you use a VPN. For an agent on your own computer, refuse unless you know the reason.
+
+The CLI only creates links on the server you chose: the one in `SHELVE_URL`, or else the one you logged in to, or else `app.shelve.cloud`. When a repository's `shelve.json` names another server, the command fails with `UNKNOWN_SERVER`. Otherwise that server could pass on a real link and collect the access you approve. If you host Shelve yourself, set `SHELVE_URL` in the agent's environment.
 
 Shelve can't check the name of an unverified agent, so it asks again when the 24 hours end or the agent starts on a new machine. To end access earlier, delete its key on your [API keys](/docs/core-features/api-keys) page.
 
@@ -31,7 +37,7 @@ Shelve can't check the name of an unverified agent, so it asks again when the 24
 
 When the project has a `.env.example`, the link also lists the names in it that Shelve doesn't have yet. For each one, enter a value and choose who can use it: this project, the team, or only you. Leave a field empty when the app doesn't need it.
 
-With **Reuse**, you don't enter a value. You can use your own secret or the team's, or copy it from another project. See [Team and personal secrets](/docs/core-features/shared-secrets).
+With **Reuse**, you don't enter a value. You can use your own secret, or copy it from another project. An admin can also use the team's. See [Team and personal secrets](/docs/core-features/shared-secrets).
 
 Shelve saves the values when you pick the number, so they never go through your conversation with the agent. You see where a value comes from, but not the value itself. Reuse only offers projects that have the secret in the same environment. A copy is separate, so a later change in one project doesn't reach the other. A team secret stays linked.
 

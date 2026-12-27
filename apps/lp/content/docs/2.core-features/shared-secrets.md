@@ -35,7 +35,9 @@ Personal secrets never apply in these places:
 
 ## Use them in agents
 
-When an agent [asks for access](/docs/core-features/trusted-agents), the page lets you choose who can use each missing secret. You can also pick one that you or the team already have. The agent only reads the personal secrets you pick, for 24 hours.
+When an agent [asks for access](/docs/core-features/trusted-agents), the page lets you choose who can use each missing secret. You can also pick one that you already have, or, as an admin, one that the team has. With an approved link, the agent only reads the personal secrets you pick, for 24 hours. An agent on a computer where you ran `shelve login` uses your own key instead, so it can read all of them.
+
+The roles are the same on that page. Any member can share a new secret with the team, but only an admin can add a project or a value to one that exists.
 
 A trusted agent doesn't ask, so it gets no personal secrets by default. In Amp, you can check **Use it in Amp threads I start** on a secret. Shelve then passes it to trusted Amp agents when all of these are true:
 
