@@ -35,7 +35,14 @@ async function fetchAgents() {
   if (fetchId === latestFetch) loading.value = false
 }
 
-const platform = (identity: string) => identity.startsWith('cursor:') ? 'Cursor' : 'Amp'
+const PLATFORMS: Record<string, string> = {
+  amp: 'Amp',
+  cursor: 'Cursor',
+  devin: 'Devin',
+  github: 'GitHub Actions',
+  vercel: 'Vercel',
+}
+const platform = (identity: string) => PLATFORMS[identity.split(':')[0]!] ?? 'Unknown'
 
 const overlay = useOverlay()
 const modal = overlay.create(ConfirmModal)
@@ -71,7 +78,7 @@ useSeoMeta({ title: 'Agents' })
   <div class="flex flex-col gap-4">
     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <p class="text-sm text-muted">
-        Trusted Amp orbs and Cursor cloud agents get a read-only key that lasts an hour each time they run the CLI.
+        Trusted agents sign in with their platform's identity and get a read-only key that lasts an hour. Works with Amp, Cursor, Devin, GitHub Actions and Vercel.
       </p>
       <AgentTrust :team-slug @trust="fetchAgents" />
     </div>

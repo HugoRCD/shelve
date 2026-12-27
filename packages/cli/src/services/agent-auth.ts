@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { request } from 'node:http'
+import { delimiter, join } from 'node:path'
 import { promisify } from 'node:util'
 import { ofetch, FetchError } from 'ofetch'
 import type { AgentLoginInput, AgentLoginResponse, ShelveConfig } from '@types'
@@ -54,10 +56,30 @@ function mintCursorToken(socketPath: string, audience: string): Promise<string> 
   })
 }
 
+/** Asks Devin's own CLI, which the `setup-devin-oidc` blueprint action installs. */
+async function mintDevinToken(audience: string): Promise<string> {
+  const { stdout } = await execFileAsync('devin-oidc', ['token', '--audience', audience], { timeout: MINT_TIMEOUT_MS })
+  return stdout.trim()
+}
+
+/** Asks GitHub for the job's identity. The variables only exist in jobs with the `id-token: write` permission. */
+async function mintGitHubToken(requestUrl: string, requestToken: string, audience: string): Promise<string> {
+  const url = new URL(requestUrl)
+  url.searchParams.set('audience', audience)
+  const { value } = await ofetch<{ value: string }>(url.href, {
+    headers: { Authorization: `Bearer ${requestToken}` },
+    timeout: MINT_TIMEOUT_MS,
+  })
+  return value
+}
+
 function detectAgent(): { name: string, mint: (audience: string) => Promise<string> } | undefined {
   if (process.env.AMP_ORB) return { name: 'Amp', mint: mintAmpToken }
   const socket = process.env.CURSOR_AGENT_SOCKET
   if (socket) return { name: 'Cursor', mint: audience => mintCursorToken(socket, audience) }
+  const { ACTIONS_ID_TOKEN_REQUEST_URL: requestUrl, ACTIONS_ID_TOKEN_REQUEST_TOKEN: requestToken } = process.env
+  if (requestUrl && requestToken) return { name: 'GitHub Actions', mint: audience => mintGitHubToken(requestUrl, requestToken, audience) }
+  if (process.env.PATH?.split(delimiter).some(dir => existsSync(join(dir, 'devin-oidc')))) return { name: 'Devin', mint: mintDevinToken }
 }
 
 const logins = new Map<string, Promise<AgentLoginResponse | undefined>>()

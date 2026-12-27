@@ -25,6 +25,29 @@ const ampToken = (claims: Record<string, unknown> = {}, options?: TokenOptions) 
 const cursorToken = (claims: Record<string, unknown> = {}) =>
   sign({ iss: 'https://api.cursor.com', sub: 'user:42', team_id: '7', cloud_agent_id: 'bc-e2e', repo_url: 'github.com/acme/app', repo_urls: ['github.com/acme/app'], ...claims })
 
+const devinToken = (claims: Record<string, unknown> = {}) =>
+  sign({ iss: 'https://app.devin.ai', sub: 'org_id:org-1', org_id: 'org-1', devin_id: 'devin-e2e', ...claims })
+
+const githubToken = (claims: Record<string, unknown> = {}) => sign({
+  iss: 'https://token.actions.githubusercontent.com',
+  sub: 'repo:acme/app:ref:refs/heads/main',
+  repository: 'acme/app',
+  repository_id: '22',
+  repository_owner_id: '11',
+  event_name: 'push',
+  run_id: '333',
+  ...claims,
+})
+
+const vercelToken = (claims: Record<string, unknown> = {}) => sign({
+  iss: 'https://oidc.vercel.com/acme',
+  sub: 'owner:acme:project:app:environment:preview',
+  owner_id: 'team_1',
+  project_id: 'prj_1',
+  environment: 'preview',
+  ...claims,
+})
+
 export function registerAgentTests(ctx: E2EContext) {
   let ampAgentId: number
   let ampKey: string
@@ -109,6 +132,42 @@ export function registerAgentTests(ctx: E2EContext) {
     // `repo_url` still names the trusted repository, but the agent also works on another one, or may do.
     expect((await login(await cursorToken({ repo_urls: ['github.com/acme/app', 'github.com/acme/other'] }))).status).toBe(403)
     expect((await login(await cursorToken({ repo_urls: undefined }))).status).toBe(403)
+  })
+
+  test('a Devin agent is trusted for its organization', async () => {
+    await trust('devin:org:org-1')
+    expect((await login(await devinToken())).status).toBe(200)
+    expect((await login(await devinToken({ org_id: 'org-2' }))).status).toBe(403)
+    expect((await login(await devinToken({ org_id: undefined }))).status).toBe(403)
+  })
+
+  test('a GitHub Actions job is trusted for its repository, and apart for each GitHub environment', async () => {
+    await trust('github:owner:11:repo:22')
+    expect((await login(await githubToken())).status).toBe(200)
+    // The name can move to another repository. The IDs can't.
+    expect((await login(await githubToken({ repository_id: '23' }))).status).toBe(403)
+    expect((await login(await githubToken({ repository_owner_id: '12' }))).status).toBe(403)
+    expect((await login(await githubToken({ event_name: 'pull_request_target' }))).status).toBe(403)
+
+    const inEnvironment = await githubToken({ environment: 'Prod:EU west' })
+    const refused = await login(inEnvironment)
+    expect(refused).toMatchObject({ status: 403, body: { data: { identity: 'github:owner:11:repo:22:environment:prod%3Aeu%20west' } } })
+    await trust(refused.body.data.identity)
+    expect((await login(inEnvironment)).status).toBe(200)
+  })
+
+  test('a Vercel project is trusted for one environment', async () => {
+    await trust('vercel:owner:team_1:project:prj_1:environment:preview')
+    expect((await login(await vercelToken())).status).toBe(200)
+    // Renaming the team changes the issuer, not the identity.
+    expect((await login(await vercelToken({ iss: 'https://oidc.vercel.com/acme-inc' }))).status).toBe(200)
+    expect((await login(await vercelToken({ environment: 'production' }))).status).toBe(403)
+    expect((await login(await vercelToken({ owner_id: 'team_2' }))).status).toBe(403)
+    // A custom environment can take any slug, so only its ID counts.
+    expect((await login(await vercelToken({ custom_environment_id: 'env_1' }))).body.data)
+      .toEqual({ identity: 'vercel:owner:team_1:project:prj_1:environment:env_1' })
+    for (const iss of ['https://oidc.vercel.com.attacker.example/acme', 'https://oidc.vercel.com/acme/x', 'https://oidcxvercel.com/acme'])
+      expect((await login(await vercelToken({ iss }))).status, iss).toBe(401)
   })
 
   test('only a valid identity and the team\'s own environments can be trusted', async () => {

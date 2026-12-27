@@ -16,7 +16,11 @@
   "author": "HugoRCD",
   "type": "module",
   "exports": {
-    ".": "./dist/index.mjs"
+    ".": "./dist/index.mjs",
+    "./vercel": {
+      "types": "./dist/vercel.d.mts",
+      "default": "./dist/vercel.mjs"
+    }
   },
   "types": "./dist/index.d.ts",
   "bin": {
@@ -60,10 +64,19 @@
     "tinyglobby": "0.2.17",
     "tree-kill": "^1.2.2"
   },
+  "peerDependencies": {
+    "@vercel/oidc": ">=3.7.0"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/oidc": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/npm-registry-fetch": "^8.0.9",
     "@types/semver": "^7.8.0",
+    "@vercel/oidc": "^6.0.8",
     "unbuild": "^3.6.1",
     "vitest": "^4.1.12"
   },
