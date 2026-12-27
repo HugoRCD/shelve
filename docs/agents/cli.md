@@ -57,6 +57,7 @@ Auto non-interactive when:
 | `generate` | `--type env-example \| eslint` |
 | `init` | `--cwd` |
 | `request [names…]` | `--env` |
+| `import [dir]` | `--slug`, `--env`, `--share`, `--dry-run`, `--yes` |
 | `run` | `--env`, `--template`, `--offline`, `--no-cache`, `--cache-ttl`, `--watch`, `--restart-on-change` |
 
 ## JSON output (no secret values)
@@ -75,6 +76,7 @@ Auto non-interactive when:
 | `create` | `{ name, slug, configPath }` |
 | `logout` | `{ loggedOut: true }` |
 | `request` | `{ env, added[], missing[] }` — names only |
+| `import` | `{ dryRun, team, created[], added[], shared[], shareable[], skipped[] }` — names only |
 | `generate` | `{ type, path }` |
 | `upgrade` | `{ previous, current, updated }` |
 

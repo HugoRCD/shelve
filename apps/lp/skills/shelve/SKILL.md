@@ -64,6 +64,7 @@ shelve run --env preview -- pnpm build
 shelve run dev                    # package.json script shortcut
 
 shelve request STRIPE_SECRET_KEY  # ask the user to add a missing secret
+shelve import ~/code --dry-run    # list what .env files would add; the user runs the import
 
 shelve init                       # agent ignores + .gitignore block
 shelve login                      # browser device flow (humans)
