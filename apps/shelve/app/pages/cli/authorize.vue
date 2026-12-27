@@ -36,6 +36,7 @@ const { data: deviceStatus, status: fetchStatus, error, refresh } = await useFet
   },
 )
 
+const agent = computed(() => deviceStatus.value?.agent ?? null)
 const clientMeta = computed<CliDeviceClientMeta>(() => deviceStatus.value?.clientMeta ?? {})
 
 const deviceDetails = computed(() =>
@@ -174,24 +175,24 @@ useSeoMeta({
       <Logo :text="false" size="size-10" />
       <div class="flex flex-col items-center gap-1">
         <h1 class="text-center text-3xl leading-9 main-gradient">
-          Authorize Shelve CLI
+          {{ agent ? 'An agent asks for secrets' : 'Authorize Shelve CLI' }}
         </h1>
         <p class="text-muted italic max-w-md">
           <template v-if="done === 'approved'">
-            You can close this tab and return to your terminal.
+            {{ agent ? 'Tell your agent to continue. You can close this tab.' : 'You can close this tab and return to your terminal.' }}
           </template>
           <template v-else-if="done === 'denied'">
-            The CLI login was cancelled.
+            {{ agent ? 'The agent gets nothing.' : 'The CLI login was cancelled.' }}
           </template>
           <template v-else-if="loggedIn">
-            Confirm access for the machine below.
+            {{ agent ? 'Only allow an agent you started yourself.' : 'Confirm access for the machine below.' }}
           </template>
           <template v-else>
-            Sign in to connect your terminal to {{ title }}.
+            {{ agent ? 'Sign in to answer it.' : `Sign in to connect your terminal to ${title}.` }}
           </template>
         </p>
         <p
-          v-if="userCode && !done && sameNetwork && !showRequest"
+          v-if="userCode && !done && !agent && sameNetwork && !showRequest"
           class="mt-3 font-mono text-base sm:text-lg tracking-[0.35em] text-highlighted tabular-nums"
         >
           {{ userCode }}
@@ -217,16 +218,16 @@ useSeoMeta({
           <div v-else-if="done === 'approved'" class="text-center space-y-3">
             <UIcon name="heroicons:check-circle" class="size-12 text-success mx-auto" />
             <p class="font-medium">
-              CLI authorized
+              {{ agent ? 'Agent allowed' : 'CLI authorized' }}
             </p>
             <p class="text-muted text-sm">
-              Return to your terminal — login should complete automatically. You can close this tab.
+              {{ agent ? 'It gets the secrets the next time it runs the command.' : 'Return to your terminal — login should complete automatically. You can close this tab.' }}
             </p>
           </div>
 
           <div v-else-if="done === 'denied'" class="text-center space-y-3">
             <p class="text-muted text-sm">
-              Authorization was denied. The CLI login was cancelled.
+              {{ agent ? 'The request was refused.' : 'Authorization was denied. The CLI login was cancelled.' }}
             </p>
           </div>
 
@@ -267,9 +268,23 @@ useSeoMeta({
 
           <div v-else-if="isInvalid" class="text-center space-y-2">
             <p class="text-muted text-sm">
-              This authorization request is no longer valid. Run <code class="text-xs">shelve login</code> again.
+              <template v-if="agent">
+                This request is no longer valid. Ask your agent to run the command again.
+              </template>
+              <template v-else>
+                This authorization request is no longer valid. Run <code class="text-xs">shelve login</code> again.
+              </template>
             </p>
           </div>
+
+          <AgentRequest
+            v-else-if="showRequest && agent"
+            :request="agent"
+            :hostname="clientMeta.hostname"
+            :user-code
+            @allowed="done = 'approved'"
+            @denied="done = 'denied'"
+          />
 
           <div v-else-if="showRequest" class="w-full text-left">
             <div class="grid md:grid-cols-[2fr_3fr] divide-y md:divide-y-0 md:divide-x divide-default">

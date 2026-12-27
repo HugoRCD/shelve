@@ -7,6 +7,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404 })
   }
 
+  // Every test connects from one address, so together they would spend its rate limits.
+  await db.delete(schema.rateLimits)
+
   const body = await readBody(event)
 
   const [user] = await db.insert(schema.users).values({

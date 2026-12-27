@@ -134,7 +134,7 @@ export async function loginWithDeviceFlow(
       'Device login requires an interactive terminal.',
       'AUTH_REQUIRED',
       undefined,
-      'Set SHELVE_TOKEN or pass --token to shelve login.',
+      'Set SHELVE_TOKEN. An agent can also ask for approval: set slug, project and defaultEnv in shelve.json, then use `shelve run`.',
     )
   }
 

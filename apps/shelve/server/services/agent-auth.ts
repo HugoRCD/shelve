@@ -1,11 +1,38 @@
 import type { H3Event } from 'h3'
 import { and, eq, lt, sql } from 'drizzle-orm'
-import type { AgentLoginInput, AgentLoginResponse, ApiKeyScopes } from '@types'
+import type { AgentLoginInput, AgentLoginResponse, ApiKeyScopes, Environment, Project, Team, User } from '@types'
 import type { RateLimit } from '../utils/rate-limit'
 
 const AGENT_KEY_TTL_MS = 60 * 60 * 1000
 /** Per client IP. Agents of one platform can share an address, and each CLI run signs in once. */
 const AGENT_LOGIN_LIMIT: RateLimit = { max: 120, windowMs: 60 * 1000 }
+
+/** Lets every agent with this identity read a project's variables in the given environments, without an API key. */
+export async function trustAgent(event: H3Event, { identity, team, project, environments, user }: {
+  identity: string
+  team: Pick<Team, 'id'>
+  project: Pick<Project, 'id' | 'name'>
+  environments: Pick<Environment, 'id' | 'name'>[]
+  user: Pick<User, 'id'>
+}): Promise<{ id: number }> {
+  const [created] = await db.insert(schema.trustedAgents)
+    .values({ identity, teamId: team.id, projectId: project.id, environmentIds: environments.map(({ id }) => id), createdById: user.id })
+    .onConflictDoNothing()
+    .returning({ id: schema.trustedAgents.id })
+  if (!created) {
+    throw createError({ statusCode: 409, statusMessage: 'This agent is already trusted on the project. Remove it to change its environments.' })
+  }
+
+  await logAudit(event, {
+    teamId: team.id,
+    action: 'agent.create',
+    resourceType: 'project',
+    resourceId: project.id,
+    metadata: { identity, projectId: project.id, projectName: project.name, environments: environments.map(({ name }) => name) },
+  })
+
+  return created
+}
 
 /** Exchanges a trusted agent's identity token for a read-only API key limited to its project and environments. */
 export async function loginAgent(event: H3Event, input: AgentLoginInput): Promise<AgentLoginResponse> {

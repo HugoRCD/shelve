@@ -48,6 +48,23 @@ export type CliDeviceClientMeta = {
   cliVersion?: string
 }
 
+/** What an agent asks to read, and the number that proves the approver is looking at that agent. */
+export type CliAgentRequest = {
+  /** The platform's name once its token is verified. Otherwise what the agent calls itself. */
+  name: string
+  /** Set only when the platform's token was verified. */
+  identity: string | null
+  run: string | null
+  team: string
+  project: string
+  environment: string
+  /** The names the agent's app needs. Never their values. */
+  secrets: string[]
+  number: number
+  /** The numbers the approver picks from, `number` included. */
+  choices: number[]
+}
+
 export const users = pgTable('users', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
   username: varchar({ length: 25 }).unique().notNull(),
@@ -290,6 +307,8 @@ export const cliDeviceAuth = pgTable('cli_device_auth', {
   apiKeyId: bigint({ mode: 'number' }).references(() => apiKeys.id, { onDelete: 'set null' }),
   accessToken: varchar({ length: 128 }),
   clientMeta: jsonb().$type<CliDeviceClientMeta>(),
+  /** Set when an agent asks for access to one environment, instead of a person running `shelve login`. */
+  agentRequest: jsonb().$type<CliAgentRequest>(),
   /** The address the CLI started the request from, kept while it's pending. */
   ip: varchar({ length: 45 }),
   expiresAt: timestamp().notNull(),

@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -192,5 +192,125 @@ describe('signing in as a cloud agent', () => {
     answer = (): Answer => ({ status: 404, body: {} })
     process.env.AI_AGENT = 'amp'
     await expect(loadConfig()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+  })
+})
+
+describe('asking for approval', () => {
+  const approved = (key: string): Answer =>
+    ({ status: 200, body: { status: 'approved', access_token: key, expires_at: new Date(Date.now() + 86_400_000).toISOString() } })
+
+  beforeEach(() => {
+    process.env.AI_AGENT = 'my-agent'
+    process.env.SHELVE_DEFAULT_ENV = 'development'
+    link = (): Answer =>
+      ({ status: 200, body: { device_code: `code-${asked.length}`, verification_uri: `https://shelve.test/${asked.length}`, number: 73 } })
+  })
+
+  afterEach(() => {
+    delete process.env.SHELVE_DEFAULT_ENV
+  })
+
+  it('stops with a link and a number, then uses the approved key on the next runs', async () => {
+    await expect(loadConfig()).rejects.toMatchObject({
+      code: 'APPROVAL_REQUIRED',
+      hint: expect.stringContaining('https://shelve.test/1 (number 73)'),
+      context: { link: 'https://shelve.test/1', number: 73 },
+    })
+    expect(asked[0]).toMatchObject({ team: 'team', project: 'app', environment: 'development' })
+
+    poll = (): Answer => approved('approved-key')
+    expect(await loadConfig()).toMatchObject({ token: 'approved-key', keyless: true })
+    // The server hands a key out once.
+    poll = (): Answer => ({ status: 400, body: {} })
+    vi.resetModules()
+    expect(await loadConfig()).toMatchObject({ token: 'approved-key' })
+    expect(asked).toHaveLength(1)
+    expect(statSync(join(sandbox, '.config', '.shelve-agent.json')).mode & 0o777).toBe(0o600)
+  })
+
+  it('asks again for another environment, and once the link has expired', async () => {
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    process.env.SHELVE_DEFAULT_ENV = 'staging'
+    vi.resetModules()
+    await expect(loadConfig()).rejects.toMatchObject({ context: { link: 'https://shelve.test/2' } })
+    expect(asked[1]).toMatchObject({ environment: 'staging' })
+
+    poll = (): Answer => ({ status: 400, body: {} })
+    await expect(loadConfig()).rejects.toMatchObject({ context: { link: 'https://shelve.test/3' } })
+  })
+
+  it('says so when the user refuses', async () => {
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    poll = (): Answer => ({ status: 403, body: {} })
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_DENIED' })
+  })
+
+  it('drops a key the server revoked', async () => {
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    poll = (): Answer => approved('revoked-key')
+    await loadConfig()
+    const services = await import('../src/services')
+    await expect(services.EnvironmentService.getEnvironment('team', 'development')).rejects.toMatchObject({ status: 401 })
+    await expect(loadConfig()).rejects.toMatchObject({ context: { link: 'https://shelve.test/2' } })
+  })
+
+  it('sends the identity of a cloud agent that isn\'t trusted yet, so it can be trusted from the link', async () => {
+    installAmp()
+    answer = (): Answer => ({ status: 403, body: { statusMessage: 'Agent not trusted', data: { identity: 'amp:user:u:project:p' } } })
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED', context: { identity: 'amp:user:u:project:p' } })
+    expect(asked[0]).toMatchObject({ token: 'amp-token' })
+  })
+
+  it('asks for an API key when no environment is set, and on older servers', async () => {
+    delete process.env.SHELVE_DEFAULT_ENV
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+
+    process.env.SHELVE_DEFAULT_ENV = 'development'
+    vi.resetModules()
+    link = (): Answer => ({ status: 200, body: { device_code: 'c', user_code: 'AAAA-BBBB', verification_uri: 'https://shelve.test' } })
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'AUTH_REQUIRED' })
+  })
+
+  it('sends the names in the example file that the environment lacks, and never a value', async () => {
+    writeFileSync('.env.example', '# Payments\nSTRIPE_KEY=sk_example\nopenai_key=\nCI_ONLY=\n')
+    process.env.CI_ONLY = 'set'
+    try {
+      await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    } finally {
+      delete process.env.CI_ONLY
+    }
+    expect(asked[0]!.secrets).toEqual(['STRIPE_KEY', 'OPENAI_KEY'])
+    expect(JSON.stringify(asked[0])).not.toContain('sk_example')
+  })
+
+  it('asks for named secrets without touching the access the agent has', async () => {
+    await expect(loadConfig()).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' })
+    poll = (): Answer => approved('first-key')
+    const config = await loadConfig()
+    const services = await import('../src/services')
+    const ask = (names: string[]): Promise<void> => services.AgentApprovalService.requestSecrets(config as any, names)
+
+    poll = (): Answer => ({ status: 200, body: { status: 'pending' } })
+    await expect(ask(['STRIPE_KEY'])).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED', context: { link: 'https://shelve.test/2', number: 73 } })
+    expect(asked[1]!.secrets).toEqual(['STRIPE_KEY'])
+    expect(await loadConfig()).toMatchObject({ token: 'first-key' })
+
+    poll = (): Answer => ({ status: 403, body: {} })
+    await expect(ask(['STRIPE_KEY'])).rejects.toMatchObject({ code: 'APPROVAL_DENIED' })
+    expect(await loadConfig()).toMatchObject({ token: 'first-key' })
+
+    await expect(ask(['STRIPE_KEY'])).rejects.toMatchObject({ context: { link: 'https://shelve.test/3' } })
+    poll = (): Answer => approved('second-key')
+    await ask(['STRIPE_KEY'])
+    expect(asked).toHaveLength(3)
+    expect(await loadConfig()).toMatchObject({ token: 'second-key' })
+  })
+
+  it('refuses a value passed as a name before it leaves the machine', async () => {
+    const services = await import('../src/services')
+    const { loadShelveConfig } = await import('../src/utils/config')
+    const refusal = services.AgentApprovalService.requestSecrets(await loadShelveConfig(), ['STRIPE_KEY=sk_live_1'])
+    await expect(refusal).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.not.stringContaining('sk_live_1') })
+    expect(asked).toEqual([])
   })
 })

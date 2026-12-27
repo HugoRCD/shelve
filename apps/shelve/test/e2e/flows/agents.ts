@@ -1,7 +1,7 @@
 import { url, fetch } from '@nuxt/test-utils/e2e'
 import { SignJWT, exportJWK, generateKeyPair } from 'jose'
-import { test, expect } from 'vitest'
-import type { ApiKey, AuditLogResponse, TeamApiKey, TrustedAgent } from '@types'
+import { describe, test, expect } from 'vitest'
+import type { ApiKey, AuditLogResponse, Environment, TeamApiKey, TrustedAgent } from '@types'
 import type { E2EContext } from '../helpers'
 import { E2E_APP_URL, authedFetch, seedUser } from '../helpers'
 
@@ -202,5 +202,200 @@ export function registerAgentTests(ctx: E2EContext) {
     expect((await request(variablesPath(ctx.environmentIds[0]!), key)).status).toBe(200)
     expect((await request(variablesPath(ctx.environmentIds[1]!), key)).status).toBe(403)
     expect((await request(`/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`, key, 'POST')).status).toBe(403)
+  })
+
+  async function ask(agent: Record<string, unknown> = {}) {
+    const response = await fetch(url('/api/auth/device'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agent: { name: 'Claude Code', team: ctx.teamSlug, project: 'MY APP', environment: environmentName, ...agent } }),
+    })
+    return { status: response.status, body: await response.json() }
+  }
+
+  const allow = (userCode: string, number: number, always = false, api = ctx.api) =>
+    api('/api/auth/device/allow', { method: 'POST', body: { user_code: userCode, number, always } })
+
+  async function collect(deviceCode: string) {
+    const response = await fetch(url('/api/auth/device/token'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_code: deviceCode }),
+    })
+    return { status: response.status, body: await response.json() }
+  }
+
+  const readWith = (key: string, environment: number) => request(variablesPath(ctx.environmentIds[environment]!), key)
+
+  let environmentName: string
+
+  test('an agent gets the environment it asked for once someone picks its number', async () => {
+    const environments = await ctx.api<Environment[]>(`/api/teams/${ctx.teamSlug}/environments`)
+    environmentName = environments.find(({ id }) => id === ctx.environmentIds[0])!.name
+    const { body: asked } = await ask()
+
+    const shown = await (await fetch(url(`/api/auth/device?user_code=${asked.user_code}`))).json()
+    expect(shown.agent).toEqual({
+      name: 'Claude Code', identity: null, team: ctx.teamSlug, project: 'MY APP', environment: environmentName, choices: expect.any(Array),
+    })
+    expect(new Set(shown.agent.choices).size).toBe(3)
+    expect(shown.agent.choices).toContain(asked.number)
+
+    // The page for a person's own login can't approve it with other scopes, and without the number.
+    await expect(ctx.api('/api/auth/device/approve', { method: 'POST', body: { user_code: asked.user_code, scopes: { permissions: ['read', 'write'] } } }))
+      .rejects.toMatchObject({ statusCode: 400 })
+    await expect(allow(asked.user_code, asked.number, true)).rejects.toMatchObject({ statusCode: 400 })
+    expect((await collect(asked.device_code)).body).toEqual({ status: 'pending' })
+
+    await allow(asked.user_code, asked.number)
+    const { body: { access_token: key, expires_at: expiresAt } } = await collect(asked.device_code)
+    const hours = (Date.parse(expiresAt) - Date.now()) / 3_600_000
+    expect(hours).toBeGreaterThan(23)
+    expect(hours).toBeLessThanOrEqual(24)
+    expect((await readWith(key, 0)).status).toBe(200)
+    expect((await readWith(key, 1)).status).toBe(403)
+    expect((await request(`/api/teams/${ctx.teamSlug}/projects/${ctx.projectId}/variables`, key, 'POST')).status).toBe(403)
+  })
+
+  test('a wrong number refuses the request for good', async () => {
+    const { body: asked } = await ask()
+    const shown = await (await fetch(url(`/api/auth/device?user_code=${asked.user_code}`))).json()
+    const wrong = shown.agent.choices.find((choice: number) => choice !== asked.number)
+    await expect(allow(asked.user_code, wrong)).rejects.toMatchObject({ statusCode: 403 })
+    await expect(allow(asked.user_code, asked.number)).rejects.toMatchObject({ statusCode: 400 })
+    expect((await collect(asked.device_code)).status).toBe(403)
+  })
+
+  test('only a member of the team can let an agent in, and only with a session', async () => {
+    const { body: asked } = await ask()
+    const outsider = authedFetch((await seedUser({ username: 'e2e-stranger', email: 'e2e-stranger@shelve.cloud' })).cookie)
+    await expect(allow(asked.user_code, asked.number, false, outsider)).rejects.toMatchObject({ statusCode: 403 })
+    const withKey = await fetch(url('/api/auth/device/allow'), {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${ctx.cliToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_code: asked.user_code, number: asked.number }),
+    })
+    expect(withKey.status).toBe(401)
+    expect((await collect(asked.device_code)).body).toEqual({ status: 'pending' })
+  })
+
+  test('a verified agent can be trusted from its link, so its next session does not ask', async () => {
+    const token = await ampToken({ sub: 'user:u9:project:p9' })
+    expect((await ask({ token: 'she_nope' })).status).toBe(401)
+
+    const once = (await ask({ token })).body
+    const shown = await (await fetch(url(`/api/auth/device?user_code=${once.user_code}`))).json()
+    // The platform's name replaces the one the agent gave.
+    expect(shown.agent).toMatchObject({ name: 'Amp agent', identity: 'amp:user:u9:project:p9' })
+    await allow(once.user_code, once.number)
+    expect((await login(token)).status).toBe(403)
+
+    const always = (await ask({ token })).body
+    await allow(always.user_code, always.number, true)
+    const { body: { access_token: key } } = await collect(always.device_code)
+    expect((await login(token)).status).toBe(200)
+
+    const agents = await ctx.api<TrustedAgent[]>(`/api/teams/${ctx.teamSlug}/agents`)
+    const agent = agents.find(({ identity }) => identity === 'amp:user:u9:project:p9')!
+    expect(agent.environmentIds).toEqual([ctx.environmentIds[0]])
+    expect((await readWith(key, 0)).status).toBe(200)
+    await ctx.api(`/api/teams/${ctx.teamSlug}/agents/${agent.id}`, { method: 'DELETE' })
+    expect((await readWith(key, 0)).status).toBe(401)
+  })
+
+  describe('the missing secrets of an agent\'s request', () => {
+    let shopId: number
+    const needs = (userCode: string, api = ctx.api) => api<{ writable: boolean, trusted: boolean, secrets: unknown[] }>(`/api/auth/device/secrets?user_code=${userCode}`)
+    const fill = (asked: { user_code: string, number: number }, secrets: Record<string, unknown>[], api = ctx.api) =>
+      api('/api/auth/device/allow', { method: 'POST', body: { user_code: asked.user_code, number: asked.number, secrets } })
+    const save = (projectId: number, environmentId: number, key: string, value: string) =>
+      ctx.api(`/api/teams/${ctx.teamSlug}/projects/${projectId}/variables`, { method: 'POST', body: { environmentIds: [environmentId], variables: [{ key, value }] } })
+    const stored = async (key: string) =>
+      (await ctx.api<{ key: string, value: string }[]>(variablesPath(ctx.environmentIds[0]!))).find(variable => variable.key === key)?.value
+
+    test('the page lists them without values, for members only', async () => {
+      ({ id: shopId } = await ctx.api<{ id: number }>(`/api/teams/${ctx.teamSlug}/projects`, { method: 'POST', body: { name: 'Shop' } }))
+      await save(ctx.projectId, ctx.environmentIds[0]!, 'HAS_IT', 'here')
+      await save(shopId, ctx.environmentIds[0]!, 'SHARED_KEY', 'shop-value')
+      // Another environment's value is never offered.
+      await save(shopId, ctx.environmentIds[1]!, 'OTHER_ENV_KEY', 'elsewhere')
+
+      const { body: asked } = await ask({ secrets: ['HAS_IT', 'SHARED_KEY', 'OTHER_ENV_KEY'] })
+      expect(await needs(asked.user_code)).toEqual({
+        writable: true,
+        trusted: false,
+        secrets: [
+          { key: 'HAS_IT', exists: true, sources: [] },
+          { key: 'SHARED_KEY', exists: false, sources: [{ projectId: shopId, projectName: 'Shop' }] },
+          { key: 'OTHER_ENV_KEY', exists: false, sources: [] },
+        ],
+      })
+      expect((await fetch(url(`/api/auth/device/secrets?user_code=${asked.user_code}`))).status).toBe(401)
+      const outsider = authedFetch((await seedUser({ username: 'e2e-stranger', email: 'e2e-stranger@shelve.cloud' })).cookie)
+      await expect(needs(asked.user_code, outsider)).rejects.toMatchObject({ statusCode: 403 })
+    })
+
+    test('typed and reused values are saved for that environment only, and the agent reads them', async () => {
+      const { body: asked } = await ask({ secrets: ['TYPED_KEY', 'SHARED_KEY', 'LEFT_EMPTY'] })
+      await fill(asked, [{ key: 'TYPED_KEY', value: 'typed' }, { key: 'SHARED_KEY', fromProjectId: shopId }])
+
+      const { body: { access_token: key } } = await collect(asked.device_code)
+      const read = await (await readWith(key, 0)).json() as { key: string, value: string }[]
+      const values = Object.fromEntries(read.map(variable => [variable.key, variable.value]))
+      expect(values).toMatchObject({ TYPED_KEY: 'typed', SHARED_KEY: 'shop-value' })
+      expect(values).not.toHaveProperty('LEFT_EMPTY')
+      const elsewhere = await ctx.api<{ key: string }[]>(variablesPath(ctx.environmentIds[1]!))
+      expect(elsewhere.map(variable => variable.key)).not.toContain('SHARED_KEY')
+
+      const { logs } = await ctx.api<AuditLogResponse>(`/api/teams/${ctx.teamSlug}/audit-logs?action=variables.create&limit=100`)
+      const entry = logs.find(({ metadata }) => metadata?.source === 'agent-approval')
+      expect(entry?.metadata).toMatchObject({ keys: ['TYPED_KEY', 'SHARED_KEY'], reusedFrom: { SHARED_KEY: 'Shop' } })
+      expect(JSON.stringify(entry)).not.toContain('shop-value')
+    })
+
+    test('nothing is saved with a wrong number, an existing value, or a name the agent didn\'t ask for', async () => {
+      const { body: asked } = await ask({ secrets: ['HAS_IT', 'NEW_KEY', 'OTHER_ENV_KEY'] })
+      const newKey = { key: 'NEW_KEY', value: 'new' }
+      await expect(fill(asked, [newKey, { key: 'HAS_IT', value: 'replaced' }])).rejects.toMatchObject({ statusCode: 409 })
+      await expect(fill(asked, [newKey, { key: 'NOT_ASKED', value: 'x' }])).rejects.toMatchObject({ statusCode: 400 })
+      await expect(fill(asked, [newKey, newKey])).rejects.toMatchObject({ statusCode: 400 })
+      await expect(fill(asked, [newKey, { key: 'OTHER_ENV_KEY', fromProjectId: shopId }])).rejects.toMatchObject({ statusCode: 404 })
+      const outsider = authedFetch((await seedUser({ username: 'e2e-stranger', email: 'e2e-stranger@shelve.cloud' })).cookie)
+      await expect(fill(asked, [newKey], outsider)).rejects.toMatchObject({ statusCode: 403 })
+      // The request survives those mistakes, unlike a wrong number.
+      expect((await collect(asked.device_code)).body).toEqual({ status: 'pending' })
+      await expect(fill({ ...asked, number: 1 }, [newKey])).rejects.toMatchObject({ statusCode: 403 })
+
+      expect(await stored('HAS_IT')).toBe('here')
+      expect(await stored('NEW_KEY')).toBeUndefined()
+    })
+
+    test('another team\'s secrets are neither offered nor reusable', async () => {
+      const stranger = authedFetch((await seedUser({ username: 'e2e-stranger', email: 'e2e-stranger@shelve.cloud' })).cookie)
+      const { slug } = await stranger<{ slug: string }>('/api/teams', { method: 'POST', body: { name: 'Stranger team' } })
+      const { id: projectId } = await stranger<{ id: number }>(`/api/teams/${slug}/projects`, { method: 'POST', body: { name: 'Theirs' } })
+      const [environment] = (await stranger<Environment[]>(`/api/teams/${slug}/environments`)).filter(({ name }) => name === environmentName)
+      await stranger(`/api/teams/${slug}/projects/${projectId}/variables`, {
+        method: 'POST', body: { environmentIds: [environment!.id], variables: [{ key: 'THEIR_KEY', value: 'theirs' }] },
+      })
+
+      const { body: asked } = await ask({ secrets: ['THEIR_KEY'] })
+      expect((await needs(asked.user_code)).secrets).toEqual([{ key: 'THEIR_KEY', exists: false, sources: [] }])
+      await expect(fill(asked, [{ key: 'THEIR_KEY', fromProjectId: projectId }])).rejects.toMatchObject({ statusCode: 404 })
+    })
+
+    test('a protected environment takes no secrets, but the agent can still be let in', async () => {
+      const { id: projectId } = await ctx.api<{ id: number }>(`/api/teams/${ctx.teamSlug}/projects`, {
+        method: 'POST', body: { name: 'Locked' },
+      })
+      await ctx.api(`/api/teams/${ctx.teamSlug}/projects/${projectId}`, {
+        method: 'PUT', body: { name: 'Locked', syncPolicy: { protectedEnvironments: [environmentName] } },
+      })
+      const { body: asked } = await ask({ project: 'locked', secrets: ['NEW_KEY'] })
+      expect(await needs(asked.user_code)).toMatchObject({ writable: false })
+      await expect(fill(asked, [{ key: 'NEW_KEY', value: 'new' }])).rejects.toMatchObject({ statusCode: 403 })
+      await fill(asked, [])
+      expect((await collect(asked.device_code)).status).toBe(200)
+    })
   })
 }

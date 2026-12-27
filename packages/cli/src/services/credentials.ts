@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { readUserConfig, updateUserConfig, writeUserConfig } from 'rc9'
@@ -56,7 +56,7 @@ function tokenKey(url: string): string {
   return `u${createHash('sha256').update(accountFor(url)).digest('hex').slice(0, 32)}`
 }
 
-function xdgConfigDir(): string {
+export function xdgConfigDir(): string {
   return process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
 }
 
@@ -81,6 +81,12 @@ function chmod600(path: string): void {
 function ensureConfigDir(): void {
   const dir = dirname(configPath())
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: 0o700 })
+}
+
+/** Writes a file in the config directory that only the user can read. */
+export function writePrivateFile(path: string, content: string): void {
+  ensureConfigDir()
+  writeFileSync(path, content, { mode: 0o600 })
 }
 
 /**

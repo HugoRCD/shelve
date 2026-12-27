@@ -1,5 +1,5 @@
-import { existsSync, lstatSync, realpathSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { lstatSync } from 'node:fs'
+import { relative } from 'node:path'
 import { parseEnvFile } from '@utils'
 import type {
   EnvVar,
@@ -12,12 +12,10 @@ import type {
 } from '@types'
 import { cliWarn } from '../utils/output'
 import { loadShelveConfig, askBoolean } from '../utils'
+import { ENV_KEY_RE, resolveEnvFilePath } from '../utils/env-file'
 import { FileService } from './file'
 import { BaseService } from './base'
 import { CliError } from './api-error'
-
-/** Names a .env line can hold; anything else could break the line it is written on */
-const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 const ESCAPES: Record<string, string> = { '\\': '\\\\', '"': '\\"', '\n': '\\n', '\r': '\\r' }
 
@@ -37,35 +35,6 @@ function formatEnvValue(value: string): string {
 /** Keeps a description or group name on its comment line (dotenv also breaks lines at U+2028/U+2029) */
 function formatComment(text: string): string {
   return text.replace(/[\r\n\u2028\u2029]+/g, ' ')
-}
-
-/**
- * Resolves envFileName, which can come from a cloned repository's shelve.json,
- * inside the project directory (the command's working directory). Absolute paths,
- * `..` and symlinks leading out of it are refused, so pull can't overwrite, and
- * push can't upload, a file elsewhere on the machine.
- *
- * @param envFileName - The configured env file name
- * @returns The path to read or write, inside the project directory
- */
-function resolveEnvFilePath(envFileName: string): string {
-  const root = realpathSync(process.cwd())
-  const path = resolve(root, envFileName)
-  // Follow symlinks: the file itself when it exists, else the directory it would go in
-  const realPath = existsSync(path)
-    ? realpathSync(path)
-    : existsSync(dirname(path)) ? join(realpathSync(dirname(path)), basename(path)) : path
-  const fromRoot = relative(root, realPath)
-
-  if (isAbsolute(envFileName) || isAbsolute(fromRoot) || fromRoot === '..' || fromRoot.startsWith(`..${sep}`)) {
-    throw new CliError(
-      `envFileName "${envFileName}" points outside the project directory (${root}).`,
-      'INVALID_INPUT',
-      undefined,
-      'Set envFileName in shelve.json to a file inside the project, such as ".env".',
-    )
-  }
-  return path
 }
 
 /** A symlink would send the write to wherever it points, possibly outside the project */

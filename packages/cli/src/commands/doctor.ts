@@ -148,7 +148,7 @@ function pushConfigChecks(config: ShelveConfig, checks: DoctorCheck[], agentErro
       hint: agentError?.hint ?? CLI_ERROR_CODES.AUTH_REQUIRED?.hint,
     })
   } else {
-    checks.push({ id: 'token', status: 'ok', message: config.keyless ? 'Signed in as a trusted cloud agent (read-only)' : 'API key is configured' })
+    checks.push({ id: 'token', status: 'ok', message: config.keyless ? 'Signed in as an agent (read-only)' : 'API key is configured' })
   }
 
   checks.push({
@@ -187,7 +187,7 @@ async function pushApiChecks(
       : null
 
     if (config.keyless) {
-      checks.push({ id: 'cache', status: 'ok', message: 'Offline cache is off: cloud agents get a new key on every run' })
+      checks.push({ id: 'cache', status: 'ok', message: 'Offline cache is off for agents that sign in without an API key' })
     } else if (cached) {
       checks.push({
         id: 'cache',

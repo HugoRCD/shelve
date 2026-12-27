@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { ofetch, FetchError } from 'ofetch'
 import type { AgentLoginInput, AgentLoginResponse, ShelveConfig } from '@types'
 import { debugLog } from '../constants'
+import { AgentApprovalService } from './agent-approval'
 import { CliError } from './api-error'
 
 const execFileAsync = promisify(execFile)
@@ -82,6 +83,8 @@ function detectAgent(): { name: string, mint: (audience: string) => Promise<stri
   if (process.env.PATH?.split(delimiter).some(dir => existsSync(join(dir, 'devin-oidc')))) return { name: 'Devin', mint: mintDevinToken }
 }
 
+type AgentConfig = Pick<ShelveConfig, 'url' | 'slug' | 'project' | 'defaultEnv' | 'envFileName' | 'autoUppercase'>
+
 const logins = new Map<string, Promise<AgentLoginResponse | undefined>>()
 
 /** Signs in to Shelve as the cloud agent the CLI runs in, so the agent needs no stored API key. */
@@ -91,7 +94,7 @@ export class AgentAuthService {
    * A short-lived, read-only API key for the config's project, or undefined outside a supported cloud agent
    * and on servers without agent login. Kept in memory and renewed before it expires.
    */
-  static async getToken(config: Pick<ShelveConfig, 'url' | 'slug' | 'project'>): Promise<string | undefined> {
+  static async getToken(config: AgentConfig): Promise<string | undefined> {
     const agent = detectAgent()
     if (!agent || !config.slug || !config.project) return undefined
 
@@ -105,20 +108,24 @@ export class AgentAuthService {
     return (await login)?.key
   }
 
+  /** The platform's identity token for the Shelve server at `url`, or undefined when there is none. */
+  static async mintToken(url: string, agent = detectAgent()): Promise<string | undefined> {
+    try {
+      // The url can come from the repository. Naming its origin in the token makes the token useless on any other server.
+      return await agent?.mint(new URL(url).origin)
+    } catch (err) {
+      debugLog(`Could not get an identity token from ${agent?.name}`, err)
+    }
+  }
+
   private static async login(
     agent: NonNullable<ReturnType<typeof detectAgent>>,
-    { url, slug, project }: Pick<ShelveConfig, 'url' | 'slug' | 'project'>,
+    config: AgentConfig,
   ): Promise<AgentLoginResponse | undefined> {
-    // The url can come from the repository. Naming its origin in the token makes the token useless on any other server.
+    const { url, slug, project } = config
     const { origin } = new URL(url)
-
-    let token: string
-    try {
-      token = await agent.mint(origin)
-    } catch (err) {
-      debugLog(`Could not get an identity token from ${agent.name}`, err)
-      return undefined
-    }
+    const token = await this.mintToken(url, agent)
+    if (!token) return undefined
 
     try {
       const body: AgentLoginInput = { token, team: slug, project }
@@ -131,6 +138,7 @@ export class AgentAuthService {
       const identity: string | undefined = data?.data?.identity
       const reason = data?.statusMessage ?? 'Could not reach Shelve'
       if (status === 403 && identity) {
+        await AgentApprovalService.request(config, { token, identity })
         throw new CliError(
           `${reason.replace(/\.$/, '')}.`,
           'AGENT_NOT_TRUSTED',

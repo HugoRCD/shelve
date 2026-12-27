@@ -14,6 +14,7 @@ import {
   cliJsonEvent,
   cliWarn,
   handleCancel,
+  isAgentShell,
   loadShelveConfig,
   loadTemplate,
   hasNoFlag,
@@ -29,6 +30,7 @@ import {
   type CacheKeyInput,
 } from '../services'
 import { debugLog } from '../constants'
+import { readExampleNames } from '../utils/env-file'
 import { formatCliError, toCliError } from '../services/api-error'
 
 const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -92,7 +94,8 @@ export default defineCommand({
       handleCancel('You must provide a command to run, e.g. `shelve run -- pnpm dev`')
     }
 
-    const { project, slug, autoCreateProject, defaultEnv, url, token, keyless } = await loadShelveConfig(true)
+    const config = await loadShelveConfig(true)
+    const { project, slug, autoCreateProject, defaultEnv, url, token, keyless } = config
     const runArgs = normalizeArgs(args)
 
     const offlineOnly = runArgs.offline === true
@@ -156,6 +159,15 @@ export default defineCommand({
         }
         cliWarn('Failed to fetch from Shelve; falling back to encrypted cache.')
         variables = cached
+      }
+    }
+
+    // Only a warning: an example file can list names the app doesn't need.
+    if (!template && isAgentShell()) {
+      const missing = readExampleNames(config).filter(name => !variables.some(({ key }) => key === name))
+      if (missing.length) {
+        const names = missing.join(' ')
+        cliWarn(`Listed in ${config.envFileName}.example but not in Shelve: ${missing.join(', ')}. If the app needs them, run \`shelve request --env ${envName} ${names}\` to ask the user.`)
       }
     }
 

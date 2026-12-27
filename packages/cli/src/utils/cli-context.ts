@@ -110,6 +110,14 @@ export function getCommandFromArgv(argv: string[] = process.argv): string | unde
   return undefined
 }
 
+/** The `--env` flag, for code that runs before the command reads its arguments. */
+export function getEnvFromArgv(argv: string[] = process.argv): string | undefined {
+  const args = argvBeforeDoubleDash(argv)
+  const index = args.findIndex(arg => arg === '--env' || arg.startsWith('--env='))
+  if (index < 0) return undefined
+  return (args[index]!.startsWith('--env=') ? args[index]!.slice('--env='.length) : args[index + 1]) || undefined
+}
+
 export function stripGlobalFlags(argv: string[]): string[] {
   const result: string[] = []
   for (let i = 0; i < argv.length; i++) {

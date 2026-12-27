@@ -15,6 +15,14 @@ export const CLI_ERROR_CODES: Record<string, { meaning: string, hint?: string }>
     meaning: 'The cloud agent the CLI runs in is not trusted on this project',
     hint: 'Ask a team admin to trust the identity `shelve doctor` prints, in Team → Agents.',
   },
+  APPROVAL_DENIED: {
+    meaning: 'The user refused the access an agent asked for',
+    hint: 'Ask the user before you run the command again.',
+  },
+  APPROVAL_REQUIRED: {
+    meaning: 'An agent needs a person to approve its access',
+    hint: 'Show the user the link and number from the error, then run the same command again.',
+  },
   AUTH_REQUIRED: {
     meaning: 'No API key available',
     hint: 'Set SHELVE_TOKEN or run `shelve login`.',
