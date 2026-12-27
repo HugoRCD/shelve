@@ -17,9 +17,10 @@ Shelve is an open-source **team secrets platform**: web app + CLI. Store variabl
 1. **Prefer `shelve run -- <cmd>`** — secrets stay in the child process; no `.env` on disk.
 2. **Avoid `shelve pull` in agent shells** — writes plaintext secrets agents can read. Use `--yes` only if the user explicitly needs a disk file; run `shelve init` first.
 3. **Never commit** `SHELVE_TOKEN`, `.env`, or `~/.shelve/` cache.
-4. **Never print secret values** in logs, JSON, or commits. CLI `--json` excludes values by design.
-5. Run **`shelve init`** once per workspace before secret operations.
-6. **Protect production:** use `sync.protectedEnvironments` in `shelve.json` and/or project Settings → Sync policy.
+4. **Never ask the user to paste a secret into the chat.** Run `shelve request NAME` and show them the link and number.
+5. **Never print secret values** in logs, JSON, or commits. CLI `--json` excludes values by design.
+6. Run **`shelve init`** once per workspace before secret operations.
+7. **Protect production:** use `sync.protectedEnvironments` in `shelve.json` and/or project Settings → Sync policy.
 
 ## Platform (teams, API keys, UI)
 
@@ -61,6 +62,8 @@ Auto non-interactive when `CI=true`, agent shell detected, or `AI_AGENT` is set.
 shelve run -- pnpm dev
 shelve run --env preview -- pnpm build
 shelve run dev                    # package.json script shortcut
+
+shelve request STRIPE_SECRET_KEY  # ask the user to add a missing secret
 
 shelve init                       # agent ignores + .gitignore block
 shelve login                      # browser device flow (humans)
@@ -129,6 +132,8 @@ Details: **`agent-workflows.md`**
 | Code | Meaning |
 |------|---------|
 | `AGENT_BLOCKED` | `pull` in agent shell without `--yes` |
+| `APPROVAL_REQUIRED` | Show the user the link and number, then run the command again |
+| `APPROVAL_DENIED` | The user refused; ask before retrying |
 | `AUTH_REQUIRED` | Missing API key |
 | `MISSING_ENV` | No `--env` / `defaultEnv` |
 | `FETCH_FAILED` | API/cache failure in `run` |

@@ -15,7 +15,7 @@ Catalog: `https://shelve.cloud/.well-known/skills/index.json` (single skill: `sh
 ## Recommended workflow
 
 1. Run **`shelve doctor --json`** to validate config, auth, API, and cache.
-2. In an Amp orb or Cursor cloud agent, no credential is needed once a team admin trusts the agent in **Team → Agents** (`AGENT_NOT_TRUSTED` prints the identity to trust). Anywhere else, set credentials and project context with environment variables (no prompts):
+2. An agent needs no credential: `shelve run` stops with `APPROVAL_REQUIRED`, a link and a number to show the user, and works when you run it again after they approve. To skip the approval, set credentials and project context with environment variables (no prompts):
    - `SHELVE_TOKEN`
    - `SHELVE_TEAM_SLUG`
    - `SHELVE_PROJECT`
@@ -23,8 +23,9 @@ Catalog: `https://shelve.cloud/.well-known/skills/index.json` (single skill: `sh
    - `SHELVE_URL` (optional, defaults to `https://app.shelve.cloud`)
 3. Run **`shelve init`** once per workspace (writes agent ignore files).
 4. Prefer **`shelve run -- <cmd>`** so secrets stay in memory — avoid **`shelve pull`** in agent shells.
-5. Use **`--json`** when you need machine-readable output.
-6. Use **`--non-interactive`** (or rely on agent/CI auto-detection) so missing flags fail fast instead of hanging on prompts.
+5. When a secret is missing, run **`shelve request NAME`** and show the user the link and number. Never ask for the value in the conversation.
+6. Use **`--json`** when you need machine-readable output.
+7. Use **`--non-interactive`** (or rely on agent/CI auto-detection) so missing flags fail fast instead of hanging on prompts.
 
 ## Global flags
 
@@ -55,6 +56,7 @@ Auto non-interactive when:
 | `create` | `--name`, `--slug` |
 | `generate` | `--type env-example \| eslint` |
 | `init` | `--cwd` |
+| `request [names…]` | `--env` |
 | `run` | `--env`, `--template`, `--offline`, `--no-cache`, `--cache-ttl`, `--watch`, `--restart-on-change` |
 
 ## JSON output (no secret values)
@@ -72,6 +74,7 @@ Auto non-interactive when:
 | `login` | `{ username, email }` |
 | `create` | `{ name, slug, configPath }` |
 | `logout` | `{ loggedOut: true }` |
+| `request` | `{ env, added[], missing[] }` — names only |
 | `generate` | `{ type, path }` |
 | `upgrade` | `{ previous, current, updated }` |
 
