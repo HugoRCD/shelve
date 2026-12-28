@@ -55,7 +55,7 @@ After one successful online fetch:
 shelve run --offline -- pnpm build
 ```
 
-Cache lives at `~/.shelve/cache/` (encrypted with key derived from the API key). Switching API keys makes the cache unreadable; revoking a key does not, so delete the cache after revoking a leaked key.
+Cache lives at `~/.shelve/cache/` (encrypted with key derived from the API key). Switching API keys makes the cache unreadable; revoking a key does not. `shelve run` deletes an environment's cache once Shelve refuses the key, but `--offline` never asks Shelve, so delete the cache yourself after revoking a leaked key.
 
 ## Secret references (committed templates)
 

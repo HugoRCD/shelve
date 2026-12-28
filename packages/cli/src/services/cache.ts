@@ -1,9 +1,10 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, writeFileSync, statSync, chmodSync, existsSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, statSync, chmodSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { EnvVarExport } from '@types'
 import { isDebug, debugLog } from '../constants'
+import { isRecoverableHttpError } from './api-error'
 
 const CACHE_DIR = join(homedir(), '.shelve', 'cache')
 const CACHE_VERSION = 1
@@ -113,6 +114,18 @@ export class CacheService {
       if (isDebug()) debugLog('Cache read failed (will refetch)', err)
       return null
     }
+  }
+
+  /**
+   * Deletes the cache when Shelve refused the key, such as a revoked one: it only stands in for a server that can't answer.
+   *
+   * @param err - What the request for these variables failed with
+   * @returns Whether Shelve refused the key
+   */
+  static removeIfRefused(input: CacheKeyInput, err: unknown): boolean {
+    const refused = isRecoverableHttpError(err, [401, 403])
+    if (refused) rmSync(cacheFilePath(input), { force: true })
+    return refused
   }
 
 }
