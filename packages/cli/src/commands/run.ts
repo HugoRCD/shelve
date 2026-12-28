@@ -147,7 +147,7 @@ export default defineCommand({
             code: apiError.code,
             message: formatCliError(err, 'Failed to fetch secrets from Shelve and no offline cache is available'),
             status: apiError.status,
-            hint: 'Run `shelve pull` once while online, or pass --offline when a cache exists.',
+            hint: 'Run `shelve run` once while online, or pass --offline when a cache exists.',
           })
         }
         cliWarn('Failed to fetch from Shelve; falling back to encrypted cache.')

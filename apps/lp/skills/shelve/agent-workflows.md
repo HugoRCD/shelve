@@ -55,7 +55,7 @@ After one successful online fetch:
 shelve run --offline -- pnpm build
 ```
 
-Cache lives at `~/.shelve/cache/` (one file per API key and environment, encrypted with a key derived from the API key). After switching API keys, run online once before `--offline`. `shelve run` deletes a key's file once Shelve refuses that key, but `--offline` never asks Shelve and switching keys keeps the old files until they go unused for 30 days, so delete the cache yourself after revoking or replacing a leaked key.
+Cache lives at `~/.shelve/cache/` (one file per API key and environment, encrypted with a key derived from the API key). After switching API keys, run online once before `--offline`. `shelve run` deletes a key's file once Shelve refuses that key, but `--offline` never asks Shelve and switching keys keeps the old files until the CLI hasn't used them for 30 days (`--no-cache` runs skip that cleanup), so delete the cache yourself after revoking or replacing a leaked key.
 
 ## Secret references (committed templates)
 

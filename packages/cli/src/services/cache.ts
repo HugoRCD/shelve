@@ -16,9 +16,12 @@ const TAG_LENGTH = 16
 const UNUSED_MS = 30 * 24 * 60 * 60 * 1000
 /** The files this CLI creates, including the temporary one of an interrupted write. */
 const CACHE_FILE_NAME = /^[0-9a-f]{64}\.cache(\.\d+\.tmp)?$/
+/** Files already reported as impossible to delete: `--watch` gets the same refusal on every poll. */
+const reportedFiles = new Set<string>()
 
 type CachePayload = {
   v: number
+  /** When the secrets were fetched. The cache expires by it, not by the date of the file. */
   ts: number
   variables: EnvVarExport[]
 }
@@ -62,26 +65,26 @@ function sharedCacheFilePath(input: CacheKeyInput): string {
   return cacheFile(input)
 }
 
-/** Deletes the files neither written nor read lately, such as those of a key that was replaced. */
+/** Deletes the files the CLI hasn't used lately, such as those of a key that was replaced. */
 function removeUnusedFiles(): void {
   for (const name of readdirSync(CACHE_DIR)) {
     if (!CACHE_FILE_NAME.test(name)) continue
     const file = join(CACHE_DIR, name)
     try {
-      const { atimeMs, mtimeMs } = statSync(file)
-      if (Date.now() - Math.max(atimeMs, mtimeMs) > UNUSED_MS) rmSync(file, { force: true })
+      if (Date.now() - statSync(file).mtimeMs > UNUSED_MS) rmSync(file, { force: true })
     } catch (err) {
       debugLog(`Failed to delete unused cache ${file}`, err)
     }
   }
 }
 
-/** Not every disk records reads. The write date stays, because the cache expires by it. */
-function markAsRead(file: string, writtenAt: Date): void {
+/** Sets the write date, because a backup or a virus scan changes the read date too. */
+function markAsUsed(file: string): void {
   try {
-    utimesSync(file, new Date(), writtenAt)
+    const now = new Date()
+    utimesSync(file, now, now)
   } catch (err) {
-    debugLog(`Failed to mark cache as read ${file}`, err)
+    debugLog(`Failed to mark cache as used ${file}`, err)
   }
 }
 
@@ -128,11 +131,6 @@ export class CacheService {
     if (!existsSync(file)) return null
 
     try {
-      const stat = statSync(file)
-      if (ttlMs > 0 && Date.now() - stat.mtimeMs > ttlMs) {
-        return null
-      }
-
       const blob = readFileSync(file)
       if (blob.length < 1 + 16 + IV_LENGTH + TAG_LENGTH) return null
       if (blob[0] !== CACHE_VERSION) return null
@@ -148,7 +146,8 @@ export class CacheService {
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
       const payload = JSON.parse(plaintext.toString('utf-8')) as CachePayload
       if (payload.v !== CACHE_VERSION) return null
-      markAsRead(file, stat.mtime)
+      if (ttlMs > 0 && Date.now() - payload.ts > ttlMs) return null
+      markAsUsed(file)
       return payload.variables
     } catch (err) {
       if (isDebug()) debugLog('Cache read failed (will refetch)', err)
@@ -170,8 +169,10 @@ export class CacheService {
       try {
         rmSync(file, { force: true })
       } catch (error) {
-        cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`)
         debugLog('Failed to delete cache', error)
+        if (reportedFiles.has(file)) continue
+        reportedFiles.add(file)
+        cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`, { evenIfQuiet: true })
       }
     }
     return true

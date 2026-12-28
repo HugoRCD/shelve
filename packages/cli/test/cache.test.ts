@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,6 +22,13 @@ describe('CacheService', () => {
     projectName: 'web',
     environmentName: 'production',
   }
+  const DAY = 24 * 60 * 60 * 1000
+  /** Runs `action` as if it were some days ago, and leaves the clock at the present. */
+  const daysAgo = (days: number, action: () => void): void => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - days * DAY })
+    action()
+    vi.useRealTimers()
+  }
   const token = 'she_live_'.concat('a'.repeat(40))
   const variables = [
     { key: 'DATABASE_URL', value: 'postgres://prod' },
@@ -37,6 +44,8 @@ describe('CacheService', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
     rmSync(sandbox, { recursive: true, force: true })
     process.env.HOME = originalHome
     process.env.USERPROFILE = originalUserProfile
@@ -69,20 +78,21 @@ describe('CacheService', () => {
   })
 
   it('respects TTL: stale entries are not returned', () => {
+    daysAgo(1, () => cache.CacheService.write(input, token, variables))
+    expect(cache.CacheService.read(input, token, DAY / 2)).toBeNull()
+    expect(cache.CacheService.read(input, token, DAY * 2)).toEqual(variables)
+  })
+
+  it('goes by the date of the secrets, not of the file', () => {
     cache.CacheService.write(input, token, variables)
-    const file = cache.cacheFilePath(input, token)
-    const past = (Date.now() - 60 * 60 * 1000) / 1000
-    utimesSync(file, past, past)
-    expect(cache.CacheService.read(input, token, 60_000)).toBeNull()
+    const past = (Date.now() - 10 * DAY) / 1000
+    utimesSync(cache.cacheFilePath(input, token), past, past)
+    expect(cache.CacheService.read(input, token, 60_000)).toEqual(variables)
   })
 
   it('returns the payload when ttlMs is 0 (no expiry)', () => {
-    cache.CacheService.write(input, token, variables)
-    const file = cache.cacheFilePath(input, token)
-    const past = (Date.now() - 365 * 24 * 60 * 60 * 1000) / 1000
-    utimesSync(file, past, past)
-    const read = cache.CacheService.read(input, token, 0)
-    expect(read).toEqual(variables)
+    daysAgo(365, () => cache.CacheService.write(input, token, variables))
+    expect(cache.CacheService.read(input, token, 0)).toEqual(variables)
   })
 
   it('returns null when the ciphertext is tampered with', () => {
@@ -107,23 +117,23 @@ describe('CacheService', () => {
     expect(a).toBe(b)
   })
 
-  it('deletes files neither written nor read for 30 days on the next write', () => {
-    const daysAgo = (days: number): number => (Date.now() - days * 24 * 60 * 60 * 1000) / 1000
-    const fileOf = (environmentName: string, read: number, written: number): string => {
-      cache.CacheService.write({ ...input, environmentName }, token, variables)
+  it('deletes files Shelve has not used for 30 days on the next write', () => {
+    const fileOf = (environmentName: string, days: number): string => {
+      daysAgo(days, () => cache.CacheService.write({ ...input, environmentName }, token, variables))
       const file = cache.cacheFilePath({ ...input, environmentName }, token)
-      utimesSync(file, daysAgo(read), daysAgo(written))
+      // Read just now, as a backup would do.
+      utimesSync(file, new Date(), new Date(Date.now() - days * DAY))
       return file
     }
-    const unused = fileOf('unused', 31, 31)
-    const recent = fileOf('recent', 29, 29)
-    const usedOffline = fileOf('offline', 31, 31)
+    const unused = fileOf('unused', 31)
+    const recent = fileOf('recent', 29)
+    const usedOffline = fileOf('offline', 31)
     expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 0)).toEqual(variables)
 
     cache.CacheService.write(input, token, variables)
     expect([unused, recent, usedOffline].map(file => existsSync(file))).toEqual([false, true, true])
-    // Reading a file keeps it on disk, but doesn't make its secrets any fresher.
-    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 60_000)).toBeNull()
+    // Using a file keeps it on disk, but doesn't make its secrets any fresher.
+    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, DAY)).toBeNull()
   })
 
   it('only cleans up the files it created', () => {
@@ -140,5 +150,19 @@ describe('CacheService', () => {
     cache.CacheService.write(input, token, variables)
     expect(existsSync(interrupted)).toBe(false)
     expect(foreign.map(path => existsSync(path))).toEqual([true, true])
+  })
+
+  it('reports a refused key whose file cannot be deleted once, even with --quiet', async () => {
+    const { initCliContextFromArgv } = await import('../src/utils/cli-context')
+    initCliContextFromArgv(['node', 'shelve', '--quiet', 'run'])
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const file = cache.cacheFilePath(input, token)
+    // A directory in its place can't be deleted as a file, even by root.
+    mkdirSync(file, { recursive: true })
+
+    const refusal = Object.assign(new Error('refused'), { status: 401 })
+    expect(cache.CacheService.removeIfRefused(input, token, refusal)).toBe(true)
+    expect(cache.CacheService.removeIfRefused(input, token, refusal)).toBe(true)
+    expect(stderr.mock.calls).toEqual([[expect.stringContaining(file)]])
   })
 })

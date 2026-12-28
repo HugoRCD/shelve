@@ -88,13 +88,15 @@ export function cliSuccessLog(message: string): void {
   log.success(message)
 }
 
-export function cliWarn(message: string): void {
-  if (isQuiet()) return
+/** `evenIfQuiet` is for warnings the user must act on, such as secrets left on disk. */
+export function cliWarn(message: string, { evenIfQuiet = false } = {}): void {
+  if (isQuiet() && !evenIfQuiet) return
   if (isJson()) {
     console.error(JSON.stringify({ ok: true, warning: message }))
     return
   }
-  log.warn(message)
+  if (isQuiet()) console.error(message)
+  else log.warn(message)
 }
 
 export function cliCancel(message: string): never {
