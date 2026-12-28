@@ -42,11 +42,21 @@ function chmod600(path: string): void {
   }
 }
 
-export function cacheFilePath(input: CacheKeyInput): string {
+function cacheFile({ url, teamSlug, projectName, environmentName }: CacheKeyInput, ...rest: string[]): string {
   const id = createHash('sha256')
-    .update(`${input.url.replace(/\/+$/, '')}|${input.teamSlug}|${input.projectName}|${input.environmentName}`)
+    .update([url.replace(/\/+$/, ''), teamSlug, projectName, environmentName, ...rest].join('|'))
     .digest('hex')
   return join(CACHE_DIR, `${id}.cache`)
+}
+
+/** Each key has its own file, so refusing one key leaves the cache of the others alone. */
+export function cacheFilePath(input: CacheKeyInput, token: string): string {
+  return cacheFile(input, token)
+}
+
+/** The file every key shared up to 5.3.1. Nothing reads it anymore, so it only leaves secrets on disk. */
+function sharedCacheFilePath(input: CacheKeyInput): string {
+  return cacheFile(input)
 }
 
 function deriveKey(token: string, salt: Buffer): Buffer {
@@ -59,7 +69,7 @@ export class CacheService {
     if (!token) return
     try {
       ensureCacheDir()
-      const file = cacheFilePath(input)
+      const file = cacheFilePath(input, token)
       const salt = randomBytes(16)
       const key = deriveKey(token, salt)
       const iv = randomBytes(IV_LENGTH)
@@ -79,6 +89,7 @@ export class CacheService {
       writeFileSync(tmp, blob, { mode: 0o600 })
       renameSync(tmp, file)
       chmod600(file)
+      rmSync(sharedCacheFilePath(input), { force: true })
     } catch (err) {
       if (isDebug()) debugLog('Failed to write cache', err)
     }
@@ -86,7 +97,7 @@ export class CacheService {
 
   static read(input: CacheKeyInput, token: string, ttlMs: number): EnvVarExport[] | null {
     if (!token) return null
-    const file = cacheFilePath(input)
+    const file = cacheFilePath(input, token)
     if (!existsSync(file)) return null
 
     try {
@@ -118,21 +129,22 @@ export class CacheService {
   }
 
   /**
-   * Deletes the cache when Shelve refused the key, such as a revoked one: it only stands in for a server that can't answer.
+   * Deletes the cache of a key Shelve refused, such as a revoked one: it only stands in for a server that can't answer.
    *
    * @param err - What the request for these variables failed with
    * @returns Whether Shelve refused the key
    */
-  static removeIfRefused(input: CacheKeyInput, err: unknown): boolean {
+  static removeIfRefused(input: CacheKeyInput, token: string | undefined, err: unknown): boolean {
     const refused = isRecoverableHttpError(err, [401, 403])
     if (!refused) return false
 
-    const file = cacheFilePath(input)
-    try {
-      rmSync(file, { force: true })
-    } catch (error) {
-      cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`)
-      debugLog('Failed to delete cache', error)
+    for (const file of token ? [cacheFilePath(input, token), sharedCacheFilePath(input)] : []) {
+      try {
+        rmSync(file, { force: true })
+      } catch (error) {
+        cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`)
+        debugLog('Failed to delete cache', error)
+      }
     }
     return true
   }

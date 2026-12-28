@@ -131,7 +131,7 @@ export default defineCommand({
         })
         if (!noCache && token) CacheService.write(cacheInput(envName), token, variables)
       } catch (err) {
-        const refused = CacheService.removeIfRefused(cacheInput(envName), err)
+        const refused = CacheService.removeIfRefused(cacheInput(envName), token, err)
         if (noCache || refused) {
           const apiError = toCliError(err, 'FETCH_FAILED')
           cliError({
@@ -471,7 +471,7 @@ function startWatch(opts: WatchOpts): void {
       }
       lastPrint = fp
     } catch (err) {
-      CacheService.removeIfRefused(opts.cacheInput(opts.envName), err)
+      CacheService.removeIfRefused(opts.cacheInput(opts.envName), opts.token, err)
       debugLog('Watch poll failed', err)
     } finally {
       inFlight = false

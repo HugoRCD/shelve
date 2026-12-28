@@ -70,7 +70,7 @@ describe('CacheService', () => {
 
   it('respects TTL: stale entries are not returned', () => {
     cache.CacheService.write(input, token, variables)
-    const file = cache.cacheFilePath(input)
+    const file = cache.cacheFilePath(input, token)
     const past = (Date.now() - 60 * 60 * 1000) / 1000
     utimesSync(file, past, past)
     expect(cache.CacheService.read(input, token, 60_000)).toBeNull()
@@ -78,7 +78,7 @@ describe('CacheService', () => {
 
   it('returns the payload when ttlMs is 0 (no expiry)', () => {
     cache.CacheService.write(input, token, variables)
-    const file = cache.cacheFilePath(input)
+    const file = cache.cacheFilePath(input, token)
     const past = (Date.now() - 365 * 24 * 60 * 60 * 1000) / 1000
     utimesSync(file, past, past)
     const read = cache.CacheService.read(input, token, 0)
@@ -87,7 +87,7 @@ describe('CacheService', () => {
 
   it('returns null when the ciphertext is tampered with', () => {
     cache.CacheService.write(input, token, variables)
-    const file = cache.cacheFilePath(input)
+    const file = cache.cacheFilePath(input, token)
     expect(existsSync(file)).toBe(true)
     const blob = readFileSync(file)
     blob[blob.length - 1] = (blob[blob.length - 1] ?? 0) ^ 0xff
@@ -96,14 +96,14 @@ describe('CacheService', () => {
   })
 
   it('produces different cache keys for different envs', () => {
-    const a = cache.cacheFilePath(input)
-    const b = cache.cacheFilePath({ ...input, environmentName: 'staging' })
+    const a = cache.cacheFilePath(input, token)
+    const b = cache.cacheFilePath({ ...input, environmentName: 'staging' }, token)
     expect(a).not.toBe(b)
   })
 
   it('ignores trailing slashes in the base URL for the cache key', () => {
-    const a = cache.cacheFilePath(input)
-    const b = cache.cacheFilePath({ ...input, url: 'https://shelve.cloud/' })
+    const a = cache.cacheFilePath(input, token)
+    const b = cache.cacheFilePath({ ...input, url: 'https://shelve.cloud/' }, token)
     expect(a).toBe(b)
   })
 })

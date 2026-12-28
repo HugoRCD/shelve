@@ -172,7 +172,6 @@ async function pushApiChecks(
       projectName: config.project,
       environmentName: envName,
     }
-    const cachePath = cacheFilePath(cacheInput)
     const cached = config.token
       ? CacheService.read(cacheInput, config.token, DEFAULT_CACHE_TTL_MS)
       : null
@@ -183,11 +182,11 @@ async function pushApiChecks(
         status: 'ok',
         message: `Offline cache hit (${cached.length} variables)`,
       })
-    } else if (existsSync(cachePath)) {
+    } else if (config.token && existsSync(cacheFilePath(cacheInput, config.token))) {
       checks.push({
         id: 'cache',
         status: 'warn',
-        message: 'Cache file exists but is stale or unreadable with the current API key',
+        message: 'Cache file exists but is stale or damaged',
         hint: 'Run `shelve run` online once to refresh the cache.',
       })
     } else {
