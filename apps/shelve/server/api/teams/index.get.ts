@@ -7,9 +7,10 @@ export default eventHandler(async (event) => {
   }).parse)
   if (slug) {
     const { team } = await requireUserTeam(event, slug, { teamWide: false })
-    return team
+    return hideTeammates(event, team)
   }
   const teams = await new TeamsService().getTeams(user.id)
   const teamIds = await getApiKeyScopeIds(event, 'teamIds')
-  return teamIds ? teams?.filter(team => teamIds.includes(team.id)) : teams
+  const visible = teamIds ? teams.filter(team => teamIds.includes(team.id)) : teams
+  return Promise.all(visible.map(team => hideTeammates(event, team)))
 })

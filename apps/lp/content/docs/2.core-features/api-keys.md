@@ -37,6 +37,8 @@ By default an API key inherits your account's full access. You can narrow it whe
   ::
 ::
 
+A key restricted to projects or environments doesn't see your teammates: `members` in the team responses only holds you.
+
 Scopes are enforced server-side on every request, so an API key can never outgrow the scope it was issued with. Error messages still say "Token", so scripts that match them keep working.
 
 API keys only work on `GET /api/teams`, the team API (`/api/teams/**`) and `GET /api/user/me`. Creating or revoking API keys, changing your account, and admin actions need a signed-in session, so a leaked key can't mint new keys or take over the account.

@@ -207,6 +207,16 @@ export async function getApiKeyScopeIds(
   return ids?.length ? ids : null
 }
 
+/**
+ * The team as the caller may see it. A token restricted to some projects or environments only finds its owner
+ * among the members: it often runs in CI or an agent, which has no use for the teammates' emails.
+ */
+export async function hideTeammates(event: H3Event, team: Team): Promise<Team> {
+  const { user } = await requireAuth(event)
+  const restricted = await getApiKeyScopeIds(event, 'projectIds') ?? await getApiKeyScopeIds(event, 'environmentIds')
+  return restricted ? { ...team, members: team.members.filter(({ userId }) => userId === user.id) } : team
+}
+
 /** Reads need the `read` permission, every other method needs `write`. */
 export function getRequestPermission(event: H3Event): ApiKeyPermission {
   return event.method === 'GET' || event.method === 'HEAD' ? 'read' : 'write'
