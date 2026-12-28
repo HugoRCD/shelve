@@ -106,4 +106,23 @@ describe('CacheService', () => {
     const b = cache.cacheFilePath({ ...input, url: 'https://shelve.cloud/' }, token)
     expect(a).toBe(b)
   })
+
+  it('deletes files neither written nor read for 30 days on the next write', () => {
+    const daysAgo = (days: number): number => (Date.now() - days * 24 * 60 * 60 * 1000) / 1000
+    const fileOf = (environmentName: string, read: number, written: number): string => {
+      cache.CacheService.write({ ...input, environmentName }, token, variables)
+      const file = cache.cacheFilePath({ ...input, environmentName }, token)
+      utimesSync(file, daysAgo(read), daysAgo(written))
+      return file
+    }
+    const unused = fileOf('unused', 31, 31)
+    const recent = fileOf('recent', 29, 29)
+    const usedOffline = fileOf('offline', 31, 31)
+    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 0)).toEqual(variables)
+
+    cache.CacheService.write(input, token, variables)
+    expect([unused, recent, usedOffline].map(file => existsSync(file))).toEqual([false, true, true])
+    // Reading a file keeps it on disk, but doesn't make its secrets any fresher.
+    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 60_000)).toBeNull()
+  })
 })

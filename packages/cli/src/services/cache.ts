@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, statSync, chmodSync, existsSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, statSync, chmodSync, existsSync, utimesSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { EnvVarExport } from '@types'
@@ -13,6 +13,7 @@ const CACHE_INFO = Buffer.from('shelve-cache-v1')
 const KEY_LENGTH = 32
 const IV_LENGTH = 12
 const TAG_LENGTH = 16
+const UNUSED_MS = 30 * 24 * 60 * 60 * 1000
 
 type CachePayload = {
   v: number
@@ -59,6 +60,28 @@ function sharedCacheFilePath(input: CacheKeyInput): string {
   return cacheFile(input)
 }
 
+/** Deletes the files neither written nor read lately, such as those of a key that was replaced. */
+function removeUnusedFiles(): void {
+  for (const name of readdirSync(CACHE_DIR)) {
+    const file = join(CACHE_DIR, name)
+    try {
+      const { atimeMs, mtimeMs } = statSync(file)
+      if (Date.now() - Math.max(atimeMs, mtimeMs) > UNUSED_MS) rmSync(file, { force: true })
+    } catch (err) {
+      debugLog(`Failed to delete unused cache ${file}`, err)
+    }
+  }
+}
+
+/** Not every disk records reads. The write date stays, because the cache expires by it. */
+function markAsRead(file: string, writtenAt: Date): void {
+  try {
+    utimesSync(file, new Date(), writtenAt)
+  } catch (err) {
+    debugLog(`Failed to mark cache as read ${file}`, err)
+  }
+}
+
 function deriveKey(token: string, salt: Buffer): Buffer {
   return Buffer.from(hkdfSync('sha256', Buffer.from(token), salt, CACHE_INFO, KEY_LENGTH))
 }
@@ -90,6 +113,7 @@ export class CacheService {
       renameSync(tmp, file)
       chmod600(file)
       rmSync(sharedCacheFilePath(input), { force: true })
+      removeUnusedFiles()
     } catch (err) {
       if (isDebug()) debugLog('Failed to write cache', err)
     }
@@ -121,6 +145,7 @@ export class CacheService {
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
       const payload = JSON.parse(plaintext.toString('utf-8')) as CachePayload
       if (payload.v !== CACHE_VERSION) return null
+      markAsRead(file, stat.mtime)
       return payload.variables
     } catch (err) {
       if (isDebug()) debugLog('Cache read failed (will refetch)', err)
