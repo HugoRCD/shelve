@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CacheKeyInput } from '../src/services/cache'
 
@@ -124,5 +124,21 @@ describe('CacheService', () => {
     expect([unused, recent, usedOffline].map(file => existsSync(file))).toEqual([false, true, true])
     // Reading a file keeps it on disk, but doesn't make its secrets any fresher.
     expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 60_000)).toBeNull()
+  })
+
+  it('only cleans up the files it created', () => {
+    cache.CacheService.write(input, token, variables)
+    const file = cache.cacheFilePath(input, token)
+    const interrupted = `${file}.123.tmp`
+    const foreign = ['notes.txt', 'backup.cache'].map(name => join(dirname(file), name))
+    const longAgo = (Date.now() - 31 * 24 * 60 * 60 * 1000) / 1000
+    for (const path of [interrupted, ...foreign]) {
+      writeFileSync(path, 'content')
+      utimesSync(path, longAgo, longAgo)
+    }
+
+    cache.CacheService.write(input, token, variables)
+    expect(existsSync(interrupted)).toBe(false)
+    expect(foreign.map(path => existsSync(path))).toEqual([true, true])
   })
 })

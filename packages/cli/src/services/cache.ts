@@ -14,6 +14,8 @@ const KEY_LENGTH = 32
 const IV_LENGTH = 12
 const TAG_LENGTH = 16
 const UNUSED_MS = 30 * 24 * 60 * 60 * 1000
+/** The files this CLI creates, including the temporary one of an interrupted write. */
+const CACHE_FILE_NAME = /^[0-9a-f]{64}\.cache(\.\d+\.tmp)?$/
 
 type CachePayload = {
   v: number
@@ -63,6 +65,7 @@ function sharedCacheFilePath(input: CacheKeyInput): string {
 /** Deletes the files neither written nor read lately, such as those of a key that was replaced. */
 function removeUnusedFiles(): void {
   for (const name of readdirSync(CACHE_DIR)) {
+    if (!CACHE_FILE_NAME.test(name)) continue
     const file = join(CACHE_DIR, name)
     try {
       const { atimeMs, mtimeMs } = statSync(file)
