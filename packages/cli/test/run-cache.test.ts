@@ -143,6 +143,7 @@ describe('the cache of shelve run', () => {
       [cli, '--json', 'run', '--watch', '--env', 'development', '--', process.execPath, '-e', 'setInterval(() => {}, 1000)'],
       { cwd: home, env: cliEnv(), stdio: 'ignore' },
     )
+    const exited = new Promise(resolve => watcher.once('exit', resolve))
     try {
       await expect.poll(cachedFiles, { timeout: 10_000 }).toHaveLength(1)
       // Lets the first poll succeed, so the variables are the same before and after the refusal.
@@ -152,7 +153,6 @@ describe('the cache of shelve run', () => {
       status = 200
       await expect.poll(cachedFiles, { timeout: 10_000 }).toHaveLength(1)
     } finally {
-      const exited = new Promise(resolve => watcher.once('exit', resolve))
       watcher.kill('SIGTERM')
       await exited
     }
