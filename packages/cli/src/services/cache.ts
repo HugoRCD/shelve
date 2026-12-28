@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { EnvVarExport } from '@types'
 import { isDebug, debugLog } from '../constants'
+import { cliWarn } from '../utils/output'
 import { isRecoverableHttpError } from './api-error'
 
 const CACHE_DIR = join(homedir(), '.shelve', 'cache')
@@ -124,8 +125,16 @@ export class CacheService {
    */
   static removeIfRefused(input: CacheKeyInput, err: unknown): boolean {
     const refused = isRecoverableHttpError(err, [401, 403])
-    if (refused) rmSync(cacheFilePath(input), { force: true })
-    return refused
+    if (!refused) return false
+
+    const file = cacheFilePath(input)
+    try {
+      rmSync(file, { force: true })
+    } catch (error) {
+      cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`)
+      debugLog('Failed to delete cache', error)
+    }
+    return true
   }
 
 }

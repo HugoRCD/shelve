@@ -1,5 +1,5 @@
-import { execFile } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -14,16 +14,18 @@ let server: Server
 /** What Shelve answers to every request. */
 let status: number
 
+const cliEnv = (): NodeJS.ProcessEnv => ({ ...process.env, HOME: home, USERPROFILE: home, SHELVE_TOKEN: 'she_key', SHELVE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })
+
 /** Runs a command that prints API_URL, and returns what it printed along with the CLI's own errors. */
 function run(...flags: string[]): Promise<{ code: number, stdout: string, stderr: string }> {
   const script = 'console.log(process.env.API_URL); setTimeout(() => {}, 300)'
   return new Promise((resolve) => {
     execFile(
       process.execPath,
-      [cli, '--quiet', '--json', 'run', ...flags, '--env', 'development', '--', process.execPath, '-e', script],
+      [cli, '--json', 'run', ...flags, '--env', 'development', '--', process.execPath, '-e', script],
       {
         cwd: home,
-        env: { ...process.env, HOME: home, USERPROFILE: home, SHELVE_TOKEN: 'she_key', SHELVE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` },
+        env: cliEnv(),
       },
       (error, stdout, stderr) => resolve({ code: error ? Number(error.code) : 0, stdout: stdout.trim(), stderr }),
     )
@@ -72,4 +74,39 @@ describe('the cache of shelve run', () => {
     expect(await run()).toMatchObject({ code: 0, stdout: 'from-shelve' })
     expect(await run('--offline')).toMatchObject({ code: 0, stdout: 'from-shelve' })
   }, 30_000)
+
+  it('says so when it cannot be deleted, and still refuses to start the command', async () => {
+    await run()
+    const file = join(home, '.shelve', 'cache', cachedFiles()[0]!)
+    // A directory in its place can't be deleted as a file, even by root.
+    rmSync(file)
+    mkdirSync(file)
+
+    status = 401
+    const refused = await run()
+    expect(refused).toMatchObject({ code: 1, stdout: '' })
+    expect(refused.stderr).toContain('AUTH_REQUIRED')
+    expect(refused.stderr).toContain(file)
+  }, 30_000)
+
+  it('comes back in watch mode once Shelve accepts the key again', async () => {
+    const watcher = spawn(
+      process.execPath,
+      [cli, '--json', 'run', '--watch', '--env', 'development', '--', process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      { cwd: home, env: cliEnv(), stdio: 'ignore' },
+    )
+    try {
+      await expect.poll(cachedFiles, { timeout: 10_000 }).toHaveLength(1)
+      // Lets the first poll succeed, so the variables are the same before and after the refusal.
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      status = 403
+      await expect.poll(cachedFiles, { timeout: 10_000 }).toEqual([])
+      status = 200
+      await expect.poll(cachedFiles, { timeout: 10_000 }).toHaveLength(1)
+    } finally {
+      const exited = new Promise(resolve => watcher.once('exit', resolve))
+      watcher.kill('SIGTERM')
+      await exited
+    }
+  }, 40_000)
 })

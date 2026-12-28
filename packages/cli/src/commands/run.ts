@@ -453,12 +453,11 @@ function startWatch(opts: WatchOpts): void {
         slug: opts.slug,
         quiet: true,
       })
+      // Every poll, changed or not: an earlier refusal may have deleted the cache.
+      if (!opts.noCache && opts.token) CacheService.write(opts.cacheInput(opts.envName), opts.token, next)
       const fp = fingerprint(next)
       if (lastPrint && fp !== lastPrint) {
         cliInfo('Variables changed — reloading child process.')
-        if (!opts.noCache && opts.token) {
-          CacheService.write(opts.cacheInput(opts.envName), opts.token, next)
-        }
         const env = buildEnv(next, opts.template, opts.envName)
         if (opts.restartOnChange) {
           const old = opts.getChild() as ChildWithFlag
