@@ -78,6 +78,16 @@ describe('the cache of shelve run', () => {
     expect(await run('--offline')).toMatchObject({ code: 0, stdout: 'from-shelve' })
   }, 30_000)
 
+  it.each(['--no-cache', '--noCache'])('is neither written nor read with %s', async (flag) => {
+    expect(await run(flag)).toMatchObject({ code: 0, stdout: 'from-shelve' })
+    expect(cachedFiles()).toEqual([])
+
+    await run()
+    status = 503
+    expect(await run(flag)).toMatchObject({ code: 1, stdout: '' })
+    expect(await run()).toMatchObject({ code: 0, stdout: 'from-shelve' })
+  }, 30_000)
+
   it('of another key survives the refusal', async () => {
     await run()
     token = 'she_other'

@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { runCommand } from 'citty'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The device flow refuses to start without a TTY; these tests drive it directly.
@@ -139,6 +140,19 @@ describe.skipIf(process.platform === 'win32')('device login', () => {
     await loginWithDeviceFlow(base)
 
     expect(readFileSync(openerLog, 'utf-8').trim()).toBe(`${base}/cli/authorize?user_code=ABCD-EFGH`)
+  })
+
+  it.each([[[], true], [['--no-browser'], false], [['--noBrowser'], false]])('shelve login %j opens the browser: %s', async (rawArgs, opens) => {
+    verificationUri = (url: string): string => `${url}/cli/authorize?user_code=ABCD-EFGH`
+    process.env.SHELVE_URL = base
+    process.chdir(sandbox)
+    await import('../src/services')
+    const { default: login } = await import('../src/commands/login')
+
+    await runCommand(login, { rawArgs })
+
+    expect(keychain.get(`shelve-cli:${base}`)).toBe('issued-token')
+    expect(existsSync(openerLog)).toBe(opens)
   })
 
   it('keeps the default url when logging in to a url set by the repository', async () => {

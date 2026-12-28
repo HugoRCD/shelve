@@ -20,10 +20,10 @@ export default defineCommand({
       description: 'Paste an API key instead of browser device login',
       default: false,
     },
-    noBrowser: {
+    'no-browser': {
       type: 'boolean',
       description: 'Do not open a browser; show the authorization URL and code only',
-      default: false,
+      required: false,
     },
   },
   async run({ args }) {
@@ -33,7 +33,8 @@ export default defineCommand({
 
     const { user } = await BaseService.getToken(true, args.token, {
       withToken: args.withToken,
-      noBrowser: args.noBrowser,
+      // citty reads `--no-browser` as `browser: false`.
+      noBrowser: args.browser === false || args.noBrowser === true,
     }) as { user: User, token: string }
 
     cliSuccess(

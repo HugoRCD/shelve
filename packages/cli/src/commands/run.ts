@@ -214,7 +214,8 @@ function normalizeArgs(args: Record<string, unknown>): RunArgs {
     env: typeof args.env === 'string' ? args.env : undefined,
     template: typeof args.template === 'string' ? args.template : undefined,
     offline: args.offline === true,
-    noCache: args['no-cache'] === true || args.noCache === true,
+    // citty reads `--no-cache` as `cache: false`.
+    noCache: args.cache === false || args.noCache === true,
     cacheTtl: typeof args['cache-ttl'] === 'string' ? args['cache-ttl'] as string : undefined,
     watch: args.watch === true,
     restartOnChange: args['restart-on-change'] === true || args.restartOnChange === true,
