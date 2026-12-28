@@ -12,11 +12,12 @@ const cli = fileURLToPath(new URL('../dist/index.mjs', import.meta.url))
 
 let home: string
 let server: Server
+let url: string
 /** What Shelve answers to every request. */
 let status: number
 let token: string
 
-const cliEnv = (): NodeJS.ProcessEnv => ({ ...process.env, HOME: home, USERPROFILE: home, SHELVE_TOKEN: token, SHELVE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })
+const cliEnv = (): NodeJS.ProcessEnv => ({ ...process.env, HOME: home, USERPROFILE: home, SHELVE_TOKEN: token, SHELVE_URL: url })
 
 /**
  * Runs a command that prints API_URL, and returns what it printed along with the CLI's own errors.
@@ -54,6 +55,7 @@ beforeEach(async () => {
     res.end(JSON.stringify(req.url!.includes('/variables/') ? [{ key: 'API_URL', value: 'from-shelve' }] : { id: 1, name: 'x' }))
   })
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 })
 
 afterEach(() => {
@@ -79,6 +81,19 @@ describe('the cache of shelve run', () => {
     status = 503
     expect(await run()).toMatchObject({ code: 0, stdout: 'from-shelve' })
     expect(await run('--offline')).toMatchObject({ code: 0, stdout: 'from-shelve' })
+  }, 30_000)
+
+  it('still starts the command when Shelve cannot be reached', async () => {
+    await run()
+    await new Promise(resolve => server.close(resolve))
+    expect(await run()).toMatchObject({ code: 0, stdout: 'from-shelve' })
+  }, 30_000)
+
+  it('is not a fallback with --cache-ttl 0', async () => {
+    await run()
+    status = 503
+    expect(await run('--cache-ttl', '0')).toMatchObject({ code: 1, stdout: '' })
+    expect(await run()).toMatchObject({ code: 0, stdout: 'from-shelve' })
   }, 30_000)
 
   it.each(['--no-cache', '--no-cache=true', '--noCache'])('is neither written nor read with %s', async (flag) => {
@@ -112,7 +127,7 @@ describe('the cache of shelve run', () => {
   }, 30_000)
 
   it.each([[200, [], 1], [200, ['--no-cache'], 0], [401, [], 0]])('replaces the file older versions shared between keys when Shelve answers %i to %j', async (answer, flags, files) => {
-    const id = createHash('sha256').update(`${cliEnv().SHELVE_URL}|team|app|development`).digest('hex')
+    const id = createHash('sha256').update(`${url}|team|app|development`).digest('hex')
     const shared = join(home, '.shelve', 'cache', `${id}.cache`)
     mkdirSync(join(home, '.shelve', 'cache'), { recursive: true })
     writeFileSync(shared, 'secrets')
