@@ -18,13 +18,16 @@ let token: string
 
 const cliEnv = (): NodeJS.ProcessEnv => ({ ...process.env, HOME: home, USERPROFILE: home, SHELVE_TOKEN: token, SHELVE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` })
 
-/** Runs a command that prints API_URL, and returns what it printed along with the CLI's own errors. */
+/**
+ * Runs a command that prints API_URL, and returns what it printed along with the CLI's own errors.
+ * The command gets a `--no-cache` of its own, which the CLI must leave alone.
+ */
 function run(...flags: string[]): Promise<{ code: number, stdout: string, stderr: string }> {
   const script = 'console.log(process.env.API_URL); setTimeout(() => {}, 300)'
   return new Promise((resolve) => {
     execFile(
       process.execPath,
-      [cli, '--json', 'run', ...flags, '--env', 'development', '--', process.execPath, '-e', script],
+      [cli, '--json', 'run', ...flags, '--env', 'development', '--', process.execPath, '-e', script, '--', '--no-cache'],
       {
         cwd: home,
         env: cliEnv(),
@@ -78,7 +81,7 @@ describe('the cache of shelve run', () => {
     expect(await run('--offline')).toMatchObject({ code: 0, stdout: 'from-shelve' })
   }, 30_000)
 
-  it.each(['--no-cache', '--noCache'])('is neither written nor read with %s', async (flag) => {
+  it.each(['--no-cache', '--no-cache=true', '--noCache'])('is neither written nor read with %s', async (flag) => {
     expect(await run(flag)).toMatchObject({ code: 0, stdout: 'from-shelve' })
     expect(cachedFiles()).toEqual([])
 
@@ -101,16 +104,23 @@ describe('the cache of shelve run', () => {
     expect(await run('--offline')).toMatchObject({ code: 0, stdout: 'from-shelve' })
   }, 30_000)
 
-  it.each([200, 401])('replaces the file older versions shared between keys when Shelve answers %i', async (answer) => {
+  it('is not used at all when --offline and --no-cache contradict each other', async () => {
+    await run()
+    const both = await run('--offline', '--no-cache')
+    expect(both).toMatchObject({ code: 1, stdout: '' })
+    expect(both.stderr).toContain('--no-cache')
+  }, 30_000)
+
+  it.each([[200, [], 1], [200, ['--no-cache'], 0], [401, [], 0]])('replaces the file older versions shared between keys when Shelve answers %i to %j', async (answer, flags, files) => {
     const id = createHash('sha256').update(`${cliEnv().SHELVE_URL}|team|app|development`).digest('hex')
     const shared = join(home, '.shelve', 'cache', `${id}.cache`)
     mkdirSync(join(home, '.shelve', 'cache'), { recursive: true })
     writeFileSync(shared, 'secrets')
 
     status = answer
-    await run()
+    await run(...flags)
     expect(existsSync(shared)).toBe(false)
-    expect(cachedFiles()).toHaveLength(answer === 200 ? 1 : 0)
+    expect(cachedFiles()).toHaveLength(files)
   }, 30_000)
 
   it('says so when it cannot be deleted, and still refuses to start the command', async () => {

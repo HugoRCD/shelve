@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, utimesSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, statSync, utimesSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -90,9 +90,28 @@ describe('CacheService', () => {
     expect(cache.CacheService.read(input, token, 60_000)).toEqual(variables)
   })
 
-  it('returns the payload when ttlMs is 0 (no expiry)', () => {
-    daysAgo(365, () => cache.CacheService.write(input, token, variables))
-    expect(cache.CacheService.read(input, token, 0)).toEqual(variables)
+  it.each([365, -20])('returns a payload written %i days ago without a limit', (days) => {
+    daysAgo(days, () => cache.CacheService.write(input, token, variables))
+    expect(cache.CacheService.read(input, token, Infinity)).toEqual(variables)
+  })
+
+  it('accepts nothing when ttlMs is 0', () => {
+    cache.CacheService.write(input, token, variables)
+    expect(cache.CacheService.read(input, token, 0)).toBeNull()
+  })
+
+  it('refuses secrets dated in the future, written while the clock was ahead', () => {
+    daysAgo(-20, () => cache.CacheService.write(input, token, variables))
+    expect(cache.CacheService.read(input, token, DAY)).toBeNull()
+  })
+
+  it('does not count a refused read as use', () => {
+    daysAgo(31, () => cache.CacheService.write(input, token, variables))
+    const file = cache.cacheFilePath(input, token)
+    const written = new Date(Date.now() - 31 * DAY)
+    utimesSync(file, written, written)
+    expect(cache.CacheService.read(input, token, DAY)).toBeNull()
+    expect(statSync(file).mtime).toEqual(written)
   })
 
   it('returns null when the ciphertext is tampered with', () => {
@@ -128,7 +147,7 @@ describe('CacheService', () => {
     const unused = fileOf('unused', 31)
     const recent = fileOf('recent', 29)
     const usedOffline = fileOf('offline', 31)
-    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, 0)).toEqual(variables)
+    expect(cache.CacheService.read({ ...input, environmentName: 'offline' }, token, Infinity)).toEqual(variables)
 
     cache.CacheService.write(input, token, variables)
     expect([unused, recent, usedOffline].map(file => existsSync(file))).toEqual([false, true, true])
@@ -164,5 +183,21 @@ describe('CacheService', () => {
     expect(cache.CacheService.removeIfRefused(input, token, refusal)).toBe(true)
     expect(cache.CacheService.removeIfRefused(input, token, refusal)).toBe(true)
     expect(stderr.mock.calls).toEqual([[expect.stringContaining(file)]])
+
+    const other = cache.cacheFilePath(input, 'she_other')
+    mkdirSync(other)
+    cache.CacheService.removeIfRefused(input, 'she_other', refusal)
+    expect(stderr.mock.calls.slice(1)).toEqual([[expect.stringContaining(other)]])
+  })
+
+  it('reports nothing when a file sits where the cache folder would be', async () => {
+    const { initCliContextFromArgv } = await import('../src/utils/cli-context')
+    initCliContextFromArgv(['node', 'shelve', '--quiet', 'run'])
+    const stderr = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Older versions kept the credentials in ~/.shelve.
+    writeFileSync(join(sandbox, '.shelve'), 'token=old')
+
+    expect(cache.CacheService.removeIfRefused(input, token, Object.assign(new Error('refused'), { status: 401 }))).toBe(true)
+    expect(stderr).not.toHaveBeenCalled()
   })
 })

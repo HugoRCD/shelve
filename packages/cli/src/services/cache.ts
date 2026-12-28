@@ -118,13 +118,23 @@ export class CacheService {
       writeFileSync(tmp, blob, { mode: 0o600 })
       renameSync(tmp, file)
       chmod600(file)
-      rmSync(sharedCacheFilePath(input), { force: true })
+      CacheService.removeShared(input)
       removeUnusedFiles()
     } catch (err) {
       if (isDebug()) debugLog('Failed to write cache', err)
     }
   }
 
+  /** Deletes the file of older versions, which also wrote it with `--no-cache`. */
+  static removeShared(input: CacheKeyInput): void {
+    try {
+      rmSync(sharedCacheFilePath(input), { force: true })
+    } catch (err) {
+      debugLog('Failed to delete shared cache', err)
+    }
+  }
+
+  /** @param ttlMs - How old the secrets may be, or `Infinity` to accept any date */
   static read(input: CacheKeyInput, token: string, ttlMs: number): EnvVarExport[] | null {
     if (!token) return null
     const file = cacheFilePath(input, token)
@@ -146,7 +156,9 @@ export class CacheService {
       const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()])
       const payload = JSON.parse(plaintext.toString('utf-8')) as CachePayload
       if (payload.v !== CACHE_VERSION) return null
-      if (ttlMs > 0 && Date.now() - payload.ts > ttlMs) return null
+      const age = Date.now() - payload.ts
+      // A date in the future comes from a clock that was ahead, so the real age is unknown.
+      if (ttlMs !== Infinity && (age < 0 || age >= ttlMs)) return null
       markAsUsed(file)
       return payload.variables
     } catch (err) {
@@ -170,6 +182,8 @@ export class CacheService {
         rmSync(file, { force: true })
       } catch (error) {
         debugLog('Failed to delete cache', error)
+        // Something else sits where the cache folder would be, so there is no cache.
+        if ((error as NodeJS.ErrnoException).code === 'ENOTDIR') continue
         if (reportedFiles.has(file)) continue
         reportedFiles.add(file)
         cliWarn(`Shelve refused the API key, but its offline cache could not be deleted. Delete it yourself: ${file}`, { evenIfQuiet: true })

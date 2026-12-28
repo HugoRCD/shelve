@@ -16,6 +16,7 @@ import {
   handleCancel,
   loadShelveConfig,
   loadTemplate,
+  hasNoFlag,
   parseDuration,
   resolveReferences,
   type ParsedTemplate,
@@ -106,6 +107,7 @@ export default defineCommand({
     let environment: Environment | null = null
     const envName = runArgs.env || defaultEnv
     if (!envName) handleCancel('No environment specified. Pass --env or set `defaultEnv` in shelve.json.')
+    if (offlineOnly && runArgs.noCache) handleCancel('--offline only uses the cache, so it can\'t be combined with --no-cache.')
     const cacheInput = (env: string): CacheKeyInput => ({
       url,
       teamSlug: slug,
@@ -116,7 +118,7 @@ export default defineCommand({
     let variables: EnvVarExport[]
 
     if (offlineOnly) {
-      const cached = token ? CacheService.read(cacheInput(envName), token, 0) : null
+      const cached = token ? CacheService.read(cacheInput(envName), token, Infinity) : null
       if (!cached) handleCancel('Offline cache not found for this project/environment.')
       variables = cached!
       cliInfo('Using offline cache (network skipped).')
@@ -130,6 +132,7 @@ export default defineCommand({
           slug,
         })
         if (!noCache && token) CacheService.write(cacheInput(envName), token, variables)
+        if (noCache) CacheService.removeShared(cacheInput(envName))
       } catch (err) {
         const refused = CacheService.removeIfRefused(cacheInput(envName), token, err)
         if (noCache || refused) {
@@ -214,8 +217,7 @@ function normalizeArgs(args: Record<string, unknown>): RunArgs {
     env: typeof args.env === 'string' ? args.env : undefined,
     template: typeof args.template === 'string' ? args.template : undefined,
     offline: args.offline === true,
-    // citty reads `--no-cache` as `cache: false`.
-    noCache: args.cache === false || args.noCache === true,
+    noCache: hasNoFlag(args, 'cache'),
     cacheTtl: typeof args['cache-ttl'] === 'string' ? args['cache-ttl'] as string : undefined,
     watch: args.watch === true,
     restartOnChange: args['restart-on-change'] === true || args.restartOnChange === true,

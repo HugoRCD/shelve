@@ -1,6 +1,6 @@
 import { defineCommand } from 'citty'
 import type { User } from '@types'
-import { loadShelveConfig } from '../utils'
+import { hasNoFlag, loadShelveConfig } from '../utils'
 import { BaseService } from '../services/base'
 import { cliIntro, cliSuccess } from '../utils/output'
 
@@ -33,8 +33,7 @@ export default defineCommand({
 
     const { user } = await BaseService.getToken(true, args.token, {
       withToken: args.withToken,
-      // citty reads `--no-browser` as `browser: false`.
-      noBrowser: args.browser === false || args.noBrowser === true,
+      noBrowser: hasNoFlag(args, 'browser'),
     }) as { user: User, token: string }
 
     cliSuccess(

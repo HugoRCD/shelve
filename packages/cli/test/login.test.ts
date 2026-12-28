@@ -142,7 +142,7 @@ describe.skipIf(process.platform === 'win32')('device login', () => {
     expect(readFileSync(openerLog, 'utf-8').trim()).toBe(`${base}/cli/authorize?user_code=ABCD-EFGH`)
   })
 
-  it.each([[[], true], [['--no-browser'], false], [['--noBrowser'], false]])('shelve login %j opens the browser: %s', async (rawArgs, opens) => {
+  it.each([[[], true], [['--no-browser'], false], [['--no-browser=true'], false], [['--noBrowser'], false]])('shelve login %j opens the browser: %s', async (rawArgs, opens) => {
     verificationUri = (url: string): string => `${url}/cli/authorize?user_code=ABCD-EFGH`
     process.env.SHELVE_URL = base
     process.chdir(sandbox)
