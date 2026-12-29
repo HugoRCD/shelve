@@ -30,7 +30,7 @@
 
 ## Release
 
-- `pnpm changeset` creates a new changeset (required for every feature/fix).
+- `pnpm changeset` creates a new changeset (required for every feature/fix in the app or the CLI).
 - `pnpm version` applies pending changesets (bumps versions, updates changelogs). Used by CI.
 - `pnpm release` builds the CLI and publishes to npm. Used by CI.
 
