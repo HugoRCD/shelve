@@ -14,6 +14,7 @@ import {
   cliJsonEvent,
   cliWarn,
   handleCancel,
+  isAgentShell,
   loadShelveConfig,
   loadTemplate,
   hasNoFlag,
@@ -29,6 +30,7 @@ import {
   type CacheKeyInput,
 } from '../services'
 import { debugLog } from '../constants'
+import { readExampleNames } from '../utils/env-file'
 import { formatCliError, toCliError } from '../services/api-error'
 
 const DEFAULT_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -92,7 +94,8 @@ export default defineCommand({
       handleCancel('You must provide a command to run, e.g. `shelve run -- pnpm dev`')
     }
 
-    const { project, slug, autoCreateProject, defaultEnv, url, token, keyless } = await loadShelveConfig(true)
+    const config = await loadShelveConfig(true)
+    const { project, slug, autoCreateProject, defaultEnv, url, token, keyless } = config
     const runArgs = normalizeArgs(args)
 
     const offlineOnly = runArgs.offline === true
@@ -131,7 +134,9 @@ export default defineCommand({
           project: projectData,
           environmentId: environment.id,
           slug,
+          shared: true,
         })
+        reportShared(variables)
         if (!noCache && token) CacheService.write(cacheInput(envName), token, variables)
         if (noCache) CacheService.removeShared(cacheInput(envName))
       } catch (err) {
@@ -156,6 +161,15 @@ export default defineCommand({
         }
         cliWarn('Failed to fetch from Shelve; falling back to encrypted cache.')
         variables = cached
+      }
+    }
+
+    // Only a warning: an example file can list names the app doesn't need.
+    if (!template && isAgentShell()) {
+      const missing = readExampleNames(config).filter(name => !variables.some(({ key }) => key === name))
+      if (missing.length) {
+        const names = missing.join(' ')
+        cliWarn(`Listed in ${config.envFileName}.example but not in Shelve: ${missing.join(', ')}. If the app needs them, run \`shelve request --env ${envName} ${names}\` to ask the user.`)
       }
     }
 
@@ -204,6 +218,13 @@ export default defineCommand({
     await new Promise<never>(() => {})
   },
 })
+
+/** A value that isn't the project's own is hard to trace from a teammate's machine, so say where it comes from. */
+function reportShared(variables: EnvVarExport[]): void {
+  const names = (by: EnvVarExport['sharedBy']): string => variables.filter(({ sharedBy }) => sharedBy === by).map(({ key }) => key).join(', ')
+  if (names('team')) cliInfo(`Shared by the team: ${names('team')}`)
+  if (names('you')) cliInfo(`Your own: ${names('you')}`)
+}
 
 type ChildWithFlag = ChildProcess & { __restarting?: boolean }
 
@@ -458,6 +479,7 @@ function startWatch(opts: WatchOpts): void {
         environmentId: opts.environment.id,
         slug: opts.slug,
         quiet: true,
+        shared: true,
       })
       // Every poll, changed or not: an earlier refusal may have deleted the cache.
       if (!opts.noCache && opts.token) CacheService.write(opts.cacheInput(opts.envName), opts.token, next)

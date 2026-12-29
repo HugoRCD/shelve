@@ -23,21 +23,5 @@ export default defineEventHandler(async (event): Promise<{ id: number }> => {
     throw createError({ statusCode: 404, statusMessage: 'Environment not found' })
   }
 
-  const [created] = await db.insert(schema.trustedAgents)
-    .values({ identity, teamId: team.id, projectId: project.id, environmentIds: environments.map(({ id }) => id), createdById: user.id })
-    .onConflictDoNothing()
-    .returning({ id: schema.trustedAgents.id })
-  if (!created) {
-    throw createError({ statusCode: 409, statusMessage: 'This agent is already trusted on the project. Remove it to change its environments.' })
-  }
-
-  await logAudit(event, {
-    teamId: team.id,
-    action: 'agent.create',
-    resourceType: 'project',
-    resourceId: project.id,
-    metadata: { identity, projectId: project.id, projectName: project.name, environments: environments.map(({ name }) => name) },
-  })
-
-  return created
+  return trustAgent(event, { identity, team, project, environments, user })
 })

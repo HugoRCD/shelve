@@ -5,6 +5,8 @@
 | Command | Purpose |
 |---------|---------|
 | `run` | Inject secrets into a child process (no `.env` on disk) |
+| `request` | Ask a person to add missing secrets with a link. Names only, never values |
+| `import` | Add the `.env` files of a folder to Shelve. Never replaces a value |
 | `doctor` | Validate config, auth, API, cache, agent context |
 | `init` | Agent ignore files + `.gitignore` shelve block |
 | `login` | Browser device login by default; stores the API key in keychain or XDG |
@@ -32,6 +34,8 @@ Apply to every command: `--json`, `--quiet` / `-q`, `--yes` / `-y`, `--non-inter
 | `diff` | `--env`, `--path`, `--show-values` |
 | `sync` | `--env`, `--path`, `--dry-run`, `--yes` |
 | `run` | `--env`, `--template`, `--offline`, `--no-cache`, `--cache-ttl`, `--watch`, `--restart-on-change` |
+| `request [names…]` | `--env` |
+| `import [dir]` | `--slug`, `--env`, `--share`, `--dry-run`, `--yes` |
 | `login` | `--token` / `--with-token`, `--no-browser` |
 | `create` | `--name`, `--slug` |
 | `generate` | `--type env-example \| eslint` |

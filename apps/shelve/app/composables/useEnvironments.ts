@@ -20,7 +20,7 @@ export function useEnvironmentsService() {
     loading.value = false
   }
 
-  async function createEnvironment(name: string) {
+  async function createEnvironment(name: string, isProduction: boolean) {
     if (!name) {
       toast.error('Environment name is required')
       return
@@ -34,7 +34,8 @@ export function useEnvironmentsService() {
       await $fetch(`/api/teams/${teamSlug}/environments`, {
         method: 'POST',
         body: {
-          name
+          name,
+          isProduction
         },
       })
     } catch (error) {
@@ -53,7 +54,8 @@ export function useEnvironmentsService() {
       await $fetch(`/api/teams/${teamSlug}/environments/${environment.id}`, {
         method: 'PUT',
         body: {
-          name: environment.name
+          name: environment.name,
+          isProduction: environment.isProduction
         },
       })
     } catch (error) {

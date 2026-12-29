@@ -148,6 +148,20 @@
       "when": 1798388632815,
       "tag": "0020_trusted_agents",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798392363826,
+      "tag": "0021_agent_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798400061972,
+      "tag": "0022_shared_secrets",
+      "breakpoints": true
     }
   ]
 }

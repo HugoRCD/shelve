@@ -153,6 +153,12 @@ function buildResource(
         label: String(meta.key ?? `variable #${resourceId}`),
         href: meta.projectId ? `/${teamSlug}/projects/${meta.projectId}` : undefined,
       }
+    case 'secret':
+      return {
+        type: 'secret',
+        label: String(meta.key ?? `secret #${resourceId}`),
+        href: `/${teamSlug}/team/secrets`,
+      }
     default:
       return {
         type: log.resourceType,

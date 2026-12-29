@@ -1,18 +1,39 @@
 # Shelve — agent & CI workflows
 
-## Amp orbs and Cursor cloud agents: no API key
+## No API key needed
 
-With `slug`, `project` and `defaultEnv` in the repo's `shelve.json`, no `SHELVE_TOKEN` and no key stored by `shelve login`, the CLI signs in with the agent's own identity:
+With `slug`, `project` and `defaultEnv` in the repo's `shelve.json`, and no `SHELVE_TOKEN`, run the command directly:
 
 ```bash
 shelve run -- pnpm dev
 ```
 
-If it fails with `AGENT_NOT_TRUSTED`, give the user the identity and the link from the error. A team admin has to trust it in **Team → Agents**. Don't ask for an API key instead. This access is read-only, so `push` is refused.
+If it fails with `APPROVAL_REQUIRED`:
+
+1. Show the user the link **and** the number from the error, exactly as printed.
+2. Run the same command again. It waits up to a minute for the approval, then fails with the same link. If the user hasn't answered, wait for them instead of looping.
+
+If it fails with `APPROVAL_DENIED`, the user refused. Ask them before you try again. With `UNKNOWN_SERVER`, ask the user whether they trust the server in the error. Never set `SHELVE_URL` without their answer. With `AGENT_NOT_TRUSTED`, give the user the identity and the link from the error.
+
+Don't ask for an API key instead. This access is read-only and covers one environment, so `push` is refused.
+
+### A secret is missing
+
+When `shelve run` warns that names are missing, or your code needs a new secret, ask for it by name:
+
+```bash
+shelve request STRIPE_SECRET_KEY
+```
+
+Show the link and the number, then run the same command again. It prints which names are still missing. Never pass a value, and never ask the user to paste one into the chat. Ask only for names the app needs. Keep `.env.example` up to date with new names, without real values.
+
+The user chooses who can use each secret: the project, the team, or only them. `shelve run` passes all three. `shelve pull` only writes the project's own, so a secret that is missing from a pulled `.env` can still exist.
+
+In GitHub Actions the job needs `permissions: id-token: write`. In Devin, the blueprint needs the `setup-devin-oidc` action. In code on Vercel, such as an Eve tool, use `getSecrets` from `@shelve/cli/vercel`.
 
 Docs: https://shelve.cloud/docs/core-features/trusted-agents
 
-## Default agent workflow
+## With an API key
 
 ```bash
 export SHELVE_TOKEN="…"

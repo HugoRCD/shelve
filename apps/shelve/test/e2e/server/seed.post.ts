@@ -7,11 +7,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404 })
   }
 
+  // Every test connects from one address, so together they would spend its rate limits.
+  await db.delete(schema.rateLimits)
+
   const body = await readBody(event)
 
   const [user] = await db.insert(schema.users).values({
     username: body.username || 'test-user',
     email: body.email || 'test@shelve.cloud',
+    emailVerified: body.emailVerified ?? false,
     authType: AuthType.EMAIL,
   }).onConflictDoUpdate({
     target: [schema.users.email],

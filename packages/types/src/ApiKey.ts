@@ -7,6 +7,11 @@ export type ApiKeyScopes = {
   projectIds?: number[]
   environmentIds?: number[]
   permissions: ApiKeyPermission[]
+  /**
+   * Whose personal secrets the key reads along with a project's: all of them, or only `names`.
+   * Set by the server for `shelve login` and for agents, never by the API key form.
+   */
+  personalSecrets?: { userId: number; names?: string[] }
 }
 
 /** An API key as listed in the app. Field names follow Better Auth's `apikey` model. */

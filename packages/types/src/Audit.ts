@@ -12,9 +12,13 @@ export type AuditAction =
   | 'variables.create'
   | 'variables.update'
   | 'variables.delete'
+  | 'secret.create'
+  | 'secret.update'
+  | 'secret.delete'
   | 'environment.create'
   | 'environment.update'
   | 'environment.delete'
+  | 'environment.review'
   | 'project.create'
   | 'project.update'
   | 'project.delete'
@@ -40,9 +44,13 @@ export const AUDIT_ACTIONS: AuditAction[] = [
   'variables.create',
   'variables.update',
   'variables.delete',
+  'secret.create',
+  'secret.update',
+  'secret.delete',
   'environment.create',
   'environment.update',
   'environment.delete',
+  'environment.review',
   'project.create',
   'project.update',
   'project.delete',

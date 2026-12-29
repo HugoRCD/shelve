@@ -22,5 +22,8 @@ useSeoMeta({
 </script>
 
 <template>
-  <NuxtPage />
+  <div class="flex flex-col gap-6">
+    <EnvironmentProductionWarning :team-slug />
+    <NuxtPage />
+  </div>
 </template>

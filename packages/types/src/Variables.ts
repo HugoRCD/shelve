@@ -51,6 +51,25 @@ export type EnvVarExport = {
   value: string;
   description?: string;
   group?: { name: string; description: string };
+  /** Set when the value isn't the project's own: the team shares it, or it's the reader's personal one. */
+  sharedBy?: 'team' | 'you';
+}
+
+/** A secret several projects of a team share. Its values are never returned, only the environments that have one. */
+export type TeamSecret = {
+  id: number;
+  key: string;
+  environmentIds: number[];
+  projectIds: number[];
+  updatedAt: Date;
+}
+
+/** A secret only its owner uses. Its value is never returned. */
+export type PersonalSecret = {
+  id: number;
+  key: string;
+  inOwnAgents: boolean;
+  updatedAt: Date;
 }
 
 export type UpdateVariableInput = {

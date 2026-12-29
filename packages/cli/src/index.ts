@@ -19,6 +19,8 @@ import me from './commands/me'
 import logout from './commands/logout'
 import upgrade from './commands/upgrade'
 import run from './commands/run'
+import request from './commands/request'
+import importCommand from './commands/import'
 import init from './commands/init'
 import doctor from './commands/doctor'
 import { formatErrorCodesHelp } from './utils/error-codes'
@@ -80,6 +82,8 @@ ${formatErrorCodesHelp()}`,
   },
   subCommands: {
     run: reportErrors(run),
+    request: reportErrors(request),
+    import: reportErrors(importCommand),
     push: reportErrors(push),
     pull: reportErrors(pull),
     diff: reportErrors(diff),

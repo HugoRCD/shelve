@@ -8,12 +8,20 @@ const canDelete = computed(() => hasAccess(teamRole.value, TeamRole.OWNER))
 const canUpdate = computed(() => hasAccess(teamRole.value, TeamRole.ADMIN))
 
 const newEnv = ref('')
+const newIsProduction = ref(false)
+// A copy, so the table keeps showing what is saved until the update goes through.
+const draft = ref<Environment>()
+const productionHint = 'Personal secrets never apply here.'
 const open = ref(false)
 
 const columns = [
   {
     accessorKey: 'name',
     header: 'Name',
+  },
+  {
+    accessorKey: 'isProduction',
+    header: 'Production',
   },
   {
     accessorKey: 'createdAt',
@@ -40,9 +48,10 @@ const envService = useEnvironmentsService()
 async function create() {
   await new Promise(resolve => setTimeout(resolve, 2000))
 
-  await envService.createEnvironment(newEnv.value)
+  await envService.createEnvironment(newEnv.value, newIsProduction.value)
   await fetchEnvironments()
   newEnv.value = ''
+  newIsProduction.value = false
 }
 
 async function updateEnv(env: Environment) {
@@ -118,6 +127,9 @@ useSeoMeta({
       <template #name-cell="{ row }">
         {{ capitalize(row.original.name) }}
       </template>
+      <template #isProduction-cell="{ row }">
+        <span :class="{ 'text-muted': !row.original.isProduction }">{{ row.original.isProduction ? 'Yes' : 'No' }}</span>
+      </template>
       <template #createdAt-cell="{ row }">
         <DatePopover :date="row.original.createdAt" label="Created At" />
       </template>
@@ -126,17 +138,18 @@ useSeoMeta({
       </template>
       <template #actions-cell="{ row }">
         <div class="flex gap-2">
-          <UPopover v-if="canUpdate" arrow>
+          <UPopover v-if="canUpdate" arrow @update:open="value => { if (value) draft = { ...row.original } }">
             <UButton variant="soft" icon="heroicons:pencil" />
             <template #content>
-              <UCard>
-                <form @submit.prevent="updateEnvironment(row.original)">
+              <UCard v-if="draft">
+                <form class="flex flex-col gap-4" @submit.prevent="updateEnvironment(draft)">
                   <UFormField label="Environment name">
                     <div class="flex items-center gap-2">
-                      <UInput v-model="row.original.name" placeholder="New environment name" required />
+                      <UInput v-model="draft.name" placeholder="New environment name" required />
                       <UButton label="Update" :loading="updateLoading" size="sm" type="submit" />
                     </div>
                   </UFormField>
+                  <UCheckbox v-model="draft.isProduction" label="This is production" :description="productionHint" />
                 </form>
               </UCard>
             </template>
@@ -158,11 +171,12 @@ useSeoMeta({
           <CustomButton label="Create environment" size="sm" />
           <template #content>
             <UCard>
-              <form @submit.prevent="createEnvironment">
+              <form class="flex flex-col gap-4" @submit.prevent="createEnvironment">
                 <div class="flex items-center gap-2">
                   <UInput v-model="newEnv" placeholder="New environment name" required />
                   <UButton label="Create" loading-auto size="sm" type="submit" />
                 </div>
+                <UCheckbox v-model="newIsProduction" label="This is production" :description="productionHint" />
               </form>
             </UCard>
           </template>

@@ -48,6 +48,25 @@ export type CliDeviceClientMeta = {
   cliVersion?: string
 }
 
+/** What an agent asks to read, and the number that proves the approver is looking at that agent. */
+export type CliAgentRequest = {
+  /** The platform's name once its token is verified. Otherwise what the agent calls itself. */
+  name: string
+  /** Set only when the platform's token was verified. */
+  identity: string | null
+  run: string | null
+  team: string
+  project: string
+  environment: string
+  /** The names the agent's app needs. Never their values. */
+  secrets: string[]
+  number: number
+  /** The numbers the approver picks from, `number` included. */
+  choices: number[]
+  /** The approver's own secrets the agent's current key already reads, kept when the same person approves again. */
+  personalSecrets?: ApiKeyScopes['personalSecrets']
+}
+
 export const users = pgTable('users', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
   username: varchar({ length: 25 }).unique().notNull(),
@@ -134,6 +153,8 @@ export const teams = pgTable('teams', {
   name: varchar({ length: 50 }).notNull(),
   slug: varchar({ length: 50 }).unique().notNull(),
   logo: varchar({ length: 500 }).default('https://github.com/HugoRCD/shelve/blob/main/assets/default.webp?raw=true').notNull(),
+  // When an admin confirmed that every production environment is marked, which ends the warning about the others.
+  productionReviewedAt: timestamp(),
   ...timestamps,
 }, (table) => [uniqueIndex('teams_slug_idx').on(table.slug)])
 
@@ -224,6 +245,46 @@ export const variableValues = pgTable('variable_values', {
   index('variable_values_env_idx').on(table.environmentId),
 ])
 
+/** A secret several of a team's projects share: changing it once changes it for all of them. */
+export const teamSecrets = pgTable('team_secrets', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
+  teamId: bigint({ mode: 'number' }).references(() => teams.id, { onDelete: 'cascade' }).notNull(),
+  key: varchar({ length: 50 }).notNull(),
+  ...timestamps,
+}, (table) => [uniqueIndex('team_secrets_team_key_idx').on(table.teamId, table.key)])
+
+export const teamSecretValues = pgTable('team_secret_values', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
+  teamSecretId: bigint({ mode: 'number' }).references(() => teamSecrets.id, { onDelete: 'cascade' }).notNull(),
+  environmentId: bigint({ mode: 'number' }).references(() => environments.id, { onDelete: 'cascade' }).notNull(),
+  value: varchar({ length: 8000 }).notNull(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('team_secret_values_secret_env_idx').on(table.teamSecretId, table.environmentId),
+  index('team_secret_values_env_idx').on(table.environmentId),
+])
+
+/** The projects a team secret reaches. */
+export const teamSecretProjects = pgTable('team_secret_projects', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
+  teamSecretId: bigint({ mode: 'number' }).references(() => teamSecrets.id, { onDelete: 'cascade' }).notNull(),
+  projectId: bigint({ mode: 'number' }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+}, (table) => [
+  uniqueIndex('team_secret_projects_secret_project_idx').on(table.teamSecretId, table.projectId),
+  index('team_secret_projects_project_idx').on(table.projectId),
+])
+
+/** A secret only its owner uses, in every project they open. */
+export const personalSecrets = pgTable('personal_secrets', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
+  userId: bigint({ mode: 'number' }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  key: varchar({ length: 50 }).notNull(),
+  value: varchar({ length: 8000 }).notNull(),
+  // Whether trusted cloud agents get it in sessions the owner started.
+  inOwnAgents: boolean().default(false).notNull(),
+  ...timestamps,
+}, (table) => [uniqueIndex('personal_secrets_user_key_idx').on(table.userId, table.key)])
+
 /** Cloud agents trusted to read a project's variables: they sign in with their platform's identity token instead of an API key. */
 export const trustedAgents = pgTable('trusted_agents', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
@@ -290,6 +351,8 @@ export const cliDeviceAuth = pgTable('cli_device_auth', {
   apiKeyId: bigint({ mode: 'number' }).references(() => apiKeys.id, { onDelete: 'set null' }),
   accessToken: varchar({ length: 128 }),
   clientMeta: jsonb().$type<CliDeviceClientMeta>(),
+  /** Set when an agent asks for access to one environment, instead of a person running `shelve login`. */
+  agentRequest: jsonb().$type<CliAgentRequest>(),
   /** The address the CLI started the request from, kept while it's pending. */
   ip: varchar({ length: 45 }),
   expiresAt: timestamp().notNull(),
@@ -303,6 +366,8 @@ export const environments = pgTable('environments', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
   name: varchar({ length: 25 }).notNull(),
   teamId: bigint({ mode: 'number' }).references(() => teams.id, { onDelete: 'cascade' }).notNull(),
+  // Set by a team admin. Personal secrets never apply here.
+  isProduction: boolean().default(false).notNull(),
   ...timestamps,
 }, (table) => [
   uniqueIndex('environments_team_name_idx').on(table.teamId, table.name),
@@ -438,6 +503,25 @@ export const trustedAgentsRelations = relations(trustedAgents, ({ one }) => ({
   createdBy: one(users, {
     fields: [trustedAgents.createdById],
     references: [users.id],
+  }),
+}))
+
+export const teamSecretsRelations = relations(teamSecrets, ({ many }) => ({
+  values: many(teamSecretValues),
+  projects: many(teamSecretProjects),
+}))
+
+export const teamSecretValuesRelations = relations(teamSecretValues, ({ one }) => ({
+  secret: one(teamSecrets, {
+    fields: [teamSecretValues.teamSecretId],
+    references: [teamSecrets.id],
+  }),
+}))
+
+export const teamSecretProjectsRelations = relations(teamSecretProjects, ({ one }) => ({
+  secret: one(teamSecrets, {
+    fields: [teamSecretProjects.teamSecretId],
+    references: [teamSecrets.id],
   }),
 }))
 

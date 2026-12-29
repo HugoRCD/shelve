@@ -6,8 +6,9 @@ import type { ShelveConfig, User } from '@types'
 import { debugLog, isDebug } from '../constants'
 import { askPassword, clearConfigCache, loadShelveConfig } from '../utils'
 import { withSpinner } from '../utils/output'
-import { toCliError } from './api-error'
+import { getHttpStatus, toCliError } from './api-error'
 import { ErrorService } from './error'
+import { AgentApprovalService } from './agent-approval'
 import { AgentAuthService } from './agent-auth'
 import { CredentialsService } from './credentials'
 import { loginWithDeviceFlow } from './device-auth'
@@ -129,15 +130,21 @@ export abstract class BaseService {
     try {
       return await api<T>(endpoint, options)
     } catch (error) {
+      if (getHttpStatus(error) === 401) AgentApprovalService.forget(await loadShelveConfig())
       throw toCliError(error)
     }
   }
 
 }
 
-/** Fills in the config's token when the CLI runs in a cloud agent its team trusts. */
+/**
+ * Fills in the config's token when the CLI runs in an agent: one a person approved, or a cloud agent its team trusts.
+ *
+ * @throws CliError with a link to approve when the agent has no access yet
+ */
 export async function signInAsAgent(config: ShelveConfig): Promise<void> {
-  const token = await AgentAuthService.getToken(config)
+  const token = await AgentApprovalService.getToken(config) ?? await AgentAuthService.getToken(config)
+  if (!token) await AgentApprovalService.request(config)
   if (token) Object.assign(config, { token, keyless: true })
 }
 

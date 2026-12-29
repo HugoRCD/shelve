@@ -17,6 +17,8 @@ DEK   ──seal──▶ encryptedDek   (key = KEK, platform-wide)
 - **KEK** — *Key Encryption Key*. A single secret sourced from `NUXT_PRIVATE_ENCRYPTION_KEY` at boot. It seals and unseals DEKs; values written before envelope encryption existed are still sealed with it directly (see below).
 - **DEK** — *Data Encryption Key*. Generated server-side on a project's first write (32 random bytes, base64-encoded), sealed with the KEK, and persisted in `projects.encryptedDek`. From then on every variable on that project is encrypted with that DEK.
 
+A [team or personal secret](/docs/core-features/shared-secrets) has no project. Its key is derived from the KEK with HKDF-SHA256, one per team or person, and isn't stored.
+
 The sealing primitive underneath is [`iron-webcrypto`](https://github.com/brc-dd/iron-webcrypto) with its default settings: AES-256-CBC with a random IV, authenticated with HMAC-SHA256 (encrypt-then-MAC). A tampered ciphertext fails the integrity check before anything is decrypted — there is no silent downgrade.
 
 ## Why envelope encryption?
@@ -72,5 +74,5 @@ Traffic to `app.shelve.cloud` uses TLS 1.3 end-to-end. The CLI pins the same end
 
 1. Generate a strong KEK: `openssl rand -base64 48`.
 2. Set it as `NUXT_PRIVATE_ENCRYPTION_KEY` on your platform.
-3. **Never** rotate the KEK in-place without re-sealing existing DEKs — existing data becomes unreadable. A safe rotation procedure is on the [roadmap](https://github.com/HugoRCD/shelve/issues).
+3. **Never** rotate the KEK in-place without re-sealing existing DEKs — existing data becomes unreadable, team and personal secrets included. A safe rotation procedure is on the [roadmap](https://github.com/HugoRCD/shelve/issues).
 4. Back up `projects.encryptedDek` alongside `variables.encryptedValue`; losing either makes the corresponding data unrecoverable.

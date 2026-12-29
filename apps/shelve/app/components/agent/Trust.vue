@@ -42,7 +42,7 @@ async function trust() {
     open.value = false
     emits('trust')
   } catch (error: any) {
-    toast.error(error.statusCode === 400 ? 'This is not an Amp or Cursor agent identity' : error.data?.statusMessage || 'Failed to trust the agent')
+    toast.error(error.statusCode === 400 ? 'This is not an identity Shelve knows' : error.data?.statusMessage || 'Failed to trust the agent')
   }
   loading.value = false
 }
@@ -68,7 +68,7 @@ async function trust() {
             class="w-full font-mono"
           />
           <template #help>
-            Run <code>npx @shelve/cli doctor</code> inside the agent to get it. Only paste an identity from an agent you started yourself.
+            Run <code>npx @shelve/cli doctor</code> inside the agent to get it, or open the link it shows. Only paste an identity from an agent you started yourself.
           </template>
         </UFormField>
         <UFormField label="Project" required>
