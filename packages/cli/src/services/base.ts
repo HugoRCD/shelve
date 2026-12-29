@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { ofetch, type $Fetch, type FetchOptions } from 'ofetch'
-import type { User } from '@types'
+import type { ShelveConfig, User } from '@types'
 import { debugLog, isDebug } from '../constants'
 import { askPassword, clearConfigCache, loadShelveConfig } from '../utils'
 import { withSpinner } from '../utils/output'
 import { toCliError } from './api-error'
 import { ErrorService } from './error'
+import { AgentAuthService } from './agent-auth'
 import { CredentialsService } from './credentials'
 import { loginWithDeviceFlow } from './device-auth'
 
@@ -88,6 +89,7 @@ export abstract class BaseService {
   protected static async getApi(): Promise<$Fetch> {
     const config = await loadShelveConfig()
 
+    if (!config.token) await signInAsAgent(config)
     if (!config.token) {
       config.token = <string> await this.getToken()
       // getToken() writes the new token to the credentials store, but getDefaultConfig's
@@ -131,6 +133,12 @@ export abstract class BaseService {
     }
   }
 
+}
+
+/** Fills in the config's token when the CLI runs in a cloud agent its team trusts. */
+export async function signInAsAgent(config: ShelveConfig): Promise<void> {
+  const token = await AgentAuthService.getToken(config)
+  if (token) Object.assign(config, { token, keyless: true })
 }
 
 function logHttpRequest(method: string, url: string): void {

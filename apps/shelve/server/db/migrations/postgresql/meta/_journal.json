@@ -141,6 +141,13 @@
       "when": 1796772270585,
       "tag": "0019_rate_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798388632815,
+      "tag": "0020_trusted_agents",
+      "breakpoints": true
     }
   ]
 }

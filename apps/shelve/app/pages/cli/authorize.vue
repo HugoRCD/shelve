@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { motion } from 'motion-v'
+import type { ApiKeyScopes, Environment, Project, Team } from '@types'
 
 type CliDeviceClientMeta = {
   hostname?: string
@@ -37,13 +38,11 @@ const { data: deviceStatus, status: fetchStatus, error, refresh } = await useFet
 
 const clientMeta = computed<CliDeviceClientMeta>(() => deviceStatus.value?.clientMeta ?? {})
 
-const deviceLabel = computed(() => {
-  const parts: string[] = []
-  if (clientMeta.value.hostname) parts.push(clientMeta.value.hostname)
-  if (clientMeta.value.platform) parts.push(clientMeta.value.platform)
-  if (clientMeta.value.cliVersion) parts.push(`CLI ${clientMeta.value.cliVersion}`)
-  return parts.length ? parts.join(' · ') : 'Unknown device'
-})
+const deviceDetails = computed(() =>
+  [clientMeta.value.platform, clientMeta.value.cliVersion && `CLI ${clientMeta.value.cliVersion}`]
+    .filter(Boolean)
+    .join(' · '),
+)
 
 // Off the CLI's network, the link alone isn't enough: the code must come from the terminal.
 const sameNetwork = computed(() => !!deviceStatus.value?.sameNetwork)
@@ -57,7 +56,13 @@ const typedCodeError = computed(() =>
   typedUserCode.value.length === 9 && !codeConfirmed.value ? 'This code doesn\'t match the request.' : undefined,
 )
 
-const requestPending = computed(() => deviceStatus.value?.status === 'pending')
+const showRequest = computed(() =>
+  !!userCode.value
+  && !done.value
+  && loggedIn.value
+  && fetchStatus.value === 'success'
+  && deviceStatus.value?.status === 'pending',
+)
 const isInvalid = computed(() =>
   !!userCode.value
   && fetchStatus.value === 'success'
@@ -65,13 +70,68 @@ const isInvalid = computed(() =>
   && deviceStatus.value.status !== 'pending',
 )
 
+// No default: whoever approves decides whether this machine may change secrets.
+const access = ref<'read' | 'write'>()
+const accessItems = [
+  { value: 'read', label: 'Read only', description: 'Run your app with its secrets, and pull them.' },
+  { value: 'write', label: 'Read and write', description: 'Also push secrets and create projects.' },
+]
+
+// 0 stands for every team, project or environment.
+const teamId = ref(0)
+const projectId = ref(0)
+const environmentId = ref(0)
+const teams = ref<Team[]>([])
+const projects = ref<Project[]>([])
+const environments = ref<Environment[]>([])
+
+const toItems = (list: { id: number; name: string }[]) =>
+  [{ label: 'All', value: 0 }, ...list.map(({ id, name }) => ({ label: name, value: id }))]
+
+watch(loggedIn, async (value) => {
+  if (!value) return
+  try {
+    teams.value = await $fetch<Team[]>('/api/teams')
+  } catch {
+    toast.error('Failed to load teams')
+  }
+}, { immediate: true })
+
+watch(teamId, async (id) => {
+  projectId.value = 0
+  environmentId.value = 0
+  projects.value = []
+  environments.value = []
+  const team = teams.value.find(team => team.id === id)
+  if (!team) return
+  try {
+    const [teamProjects, teamEnvironments] = await Promise.all([
+      $fetch<Project[]>(`/api/teams/${team.slug}/projects`),
+      $fetch<Environment[]>(`/api/teams/${team.slug}/environments`),
+    ])
+    // Another team may have been picked while this one loaded.
+    if (teamId.value !== id) return
+    projects.value = teamProjects
+    environments.value = teamEnvironments
+  } catch {
+    toast.error(`Failed to load the projects of ${team.name}`)
+  }
+})
+
+const scopes = computed<ApiKeyScopes>(() => ({
+  permissions: access.value === 'write' ? ['read', 'write'] : ['read'],
+  ...(teamId.value && { teamIds: [teamId.value] }),
+  ...(projectId.value && { projectIds: [projectId.value] }),
+  ...(environmentId.value && { environmentIds: [environmentId.value] }),
+}))
+
 async function approve() {
-  if (!userCode.value || !codeConfirmed.value) return
+  if (!userCode.value || !codeConfirmed.value || !access.value) return
   approving.value = true
   try {
     await $fetch('/api/auth/device/approve', {
       method: 'POST',
-      body: { user_code: userCode.value },
+      body: { user_code: userCode.value, scopes: scopes.value },
     })
     await fetchSession()
     done.value = 'approved'
@@ -108,7 +168,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="flex overflow-hidden size-full flex-col items-center justify-center">
+  <div class="flex overflow-clip size-full flex-col items-center justify-center py-10">
     <div class="dark:bg-inverted rounded-full w-50 h-96 blur-[250px] absolute -top-40 select-none" />
     <div class="mx-auto w-full flex flex-col items-center justify-center gap-2 text-center">
       <Logo :text="false" size="size-10" />
@@ -131,7 +191,7 @@ useSeoMeta({
           </template>
         </p>
         <p
-          v-if="userCode && !done && sameNetwork"
+          v-if="userCode && !done && sameNetwork && !showRequest"
           class="mt-3 font-mono text-base sm:text-lg tracking-[0.35em] text-highlighted tabular-nums"
         >
           {{ userCode }}
@@ -142,7 +202,8 @@ useSeoMeta({
     <div class="relative mt-6">
       <CrossedDiv line>
         <motion.div
-          class="flex flex-col items-center justify-center gap-4 overflow-hidden p-6 sm:p-10 min-w-xs sm:min-w-md"
+          class="flex flex-col items-center justify-center gap-4 overflow-hidden"
+          :class="showRequest ? 'w-[calc(100vw-2rem)] max-w-4xl' : 'p-6 sm:p-10 min-w-xs sm:min-w-md max-w-lg'"
           style="will-change: transform"
           :initial="{ opacity: 0, y: 20 }"
           :animate="{ opacity: 1, y: 0 }"
@@ -210,61 +271,99 @@ useSeoMeta({
             </p>
           </div>
 
-          <div v-else-if="requestPending" class="w-full space-y-5">
-            <div class="rounded-lg border border-default p-4 space-y-2 text-left">
-              <p class="text-xs text-muted uppercase tracking-wide">
-                Device
-              </p>
-              <p class="font-medium">
-                {{ deviceLabel }}
-              </p>
-              <p v-if="user" class="text-sm text-muted">
-                Signed in as {{ user.email }}
-              </p>
+          <div v-else-if="showRequest" class="w-full text-left">
+            <div class="grid md:grid-cols-[2fr_3fr] divide-y md:divide-y-0 md:divide-x divide-default">
+              <section class="min-w-0 space-y-6 p-6 sm:p-8">
+                <div class="space-y-1">
+                  <h2 class="text-sm font-medium">
+                    Machine
+                  </h2>
+                  <p class="text-lg font-medium text-highlighted break-words">
+                    {{ clientMeta.hostname || 'Unknown device' }}
+                  </p>
+                  <p v-if="deviceDetails" class="text-sm text-muted">
+                    {{ deviceDetails }}
+                  </p>
+                </div>
+
+                <div v-if="sameNetwork" class="space-y-1">
+                  <p class="text-sm font-medium">
+                    Code
+                  </p>
+                  <p class="font-mono text-lg tracking-widest text-highlighted tabular-nums">
+                    {{ userCode }}
+                  </p>
+                  <p class="text-sm text-muted">
+                    It must match the code in your terminal.
+                  </p>
+                </div>
+                <UFormField
+                  v-else
+                  label="Code shown in your terminal"
+                  help="Only enter a code from your own terminal."
+                  :error="typedCodeError"
+                >
+                  <UInput
+                    v-model="typedCode"
+                    placeholder="XXXX-XXXX"
+                    autocomplete="off"
+                    autofocus
+                    size="lg"
+                    class="w-full font-mono"
+                    @keydown.enter="approve"
+                  />
+                </UFormField>
+              </section>
+
+              <section class="min-w-0 space-y-6 p-6 sm:p-8">
+                <URadioGroup
+                  v-model="access"
+                  legend="Access"
+                  variant="card"
+                  :items="accessItems"
+                  :ui="{ fieldset: 'grid gap-3 sm:grid-cols-2' }"
+                />
+
+                <div class="grid gap-3 sm:grid-cols-3">
+                  <UFormField label="Team">
+                    <USelectMenu v-model="teamId" value-key="value" :items="toItems(teams)" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Project">
+                    <USelectMenu v-model="projectId" value-key="value" :items="toItems(projects)" :disabled="!teamId" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Environment">
+                    <USelectMenu v-model="environmentId" value-key="value" :items="toItems(environments)" :disabled="!teamId" class="w-full" />
+                  </UFormField>
+                </div>
+              </section>
             </div>
 
-            <UFormField
-              v-if="!sameNetwork"
-              label="Code shown in your terminal"
-              description="Only enter a code from a terminal you started yourself."
-              :error="typedCodeError"
-            >
-              <UInput
-                v-model="typedCode"
-                placeholder="XXXX-XXXX"
-                autocomplete="off"
-                autofocus
-                size="lg"
-                class="w-full font-mono"
-                @keydown.enter="approve"
-              />
-            </UFormField>
-
-            <p class="text-xs text-muted text-center">
-              Grants a revocable CLI API key (read & write, 90-day expiry).
-            </p>
-
-            <div class="flex flex-col gap-2">
-              <UButton
-                block
-                size="lg"
-                class="rounded-none"
-                label="Authorize CLI"
-                :loading="approving"
-                :disabled="denying || !codeConfirmed"
-                @click="approve"
-              />
-              <UButton
-                block
-                size="lg"
-                variant="outline"
-                color="neutral"
-                class="rounded-none"
-                label="Deny"
-                :loading="denying"
-                :disabled="approving"
-                @click="deny"
-              />
+            <div class="flex flex-col gap-4 border-t border-default px-6 py-5 sm:px-8 md:flex-row md:items-center md:justify-between">
+              <p class="text-sm text-muted text-balance">
+                Creates an API key for {{ user?.email }}. It expires in 90 days, and you can revoke it anytime.
+              </p>
+              <div class="grid shrink-0 grid-cols-2 gap-3 md:flex">
+                <UButton
+                  block
+                  size="lg"
+                  variant="outline"
+                  color="neutral"
+                  class="rounded-none md:w-28"
+                  label="Deny"
+                  :loading="denying"
+                  :disabled="approving"
+                  @click="deny"
+                />
+                <UButton
+                  block
+                  size="lg"
+                  class="rounded-none md:w-40"
+                  label="Authorize CLI"
+                  :loading="approving"
+                  :disabled="denying || !codeConfirmed || !access"
+                  @click="approve"
+                />
+              </div>
             </div>
           </div>
         </motion.div>

@@ -184,6 +184,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.6.1)(@upstash/redis@1.41.1)(better-sqlite3@12.11.1)(kysely@0.29.9)(postgres@3.4.10)
+      jose:
+        specifier: ^6.2.18
+        version: 6.2.18
       jsonwebtoken:
         specifier: ^9.0.3
         version: 9.0.3

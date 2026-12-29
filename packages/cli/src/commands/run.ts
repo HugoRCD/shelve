@@ -92,11 +92,12 @@ export default defineCommand({
       handleCancel('You must provide a command to run, e.g. `shelve run -- pnpm dev`')
     }
 
-    const { project, slug, autoCreateProject, defaultEnv, url, token } = await loadShelveConfig(true)
+    const { project, slug, autoCreateProject, defaultEnv, url, token, keyless } = await loadShelveConfig(true)
     const runArgs = normalizeArgs(args)
 
     const offlineOnly = runArgs.offline === true
-    const noCache = runArgs.noCache === true
+    // The cache is encrypted with the API key, and a cloud agent gets a new key on every run.
+    const noCache = runArgs.noCache === true || keyless === true
     const cacheTtl = parseDuration(runArgs.cacheTtl, DEFAULT_CACHE_TTL_MS)
 
     cliIntro(`Loading secrets for ${project} (${runArgs.env || defaultEnv})`)
@@ -230,6 +231,8 @@ function buildEnv(
   envName: string
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
+  // The command needs the project's secrets, not the key that reads them.
+  delete env.SHELVE_TOKEN
 
   if (!template) {
     for (const { key, value } of variables) env[key] = value

@@ -19,7 +19,7 @@ const { user } = useAuth()
 // The team role itself: `useTeamRole()` treats platform admins as owners, but the audit log doesn't.
 const memberRole = computed(() => currentTeam.value?.members.find(member => member.userId === user.value?.id)?.role)
 
-// Only admins and owners can read the team's API keys and audit log, so members don't get their tabs.
+// Only admins and owners can read the team's API keys, trusted agents and audit log, so members don't get their tabs.
 const items = computed(() => [
   {
     label: 'Members',
@@ -35,6 +35,12 @@ const items = computed(() => [
     label: 'API keys',
     icon: 'nucleo:key',
     value: 'api-keys',
+    adminOnly: true
+  },
+  {
+    label: 'Agents',
+    icon: 'lucide:bot',
+    value: 'agents',
     adminOnly: true
   },
   {
@@ -60,6 +66,8 @@ const sectionDescription = computed(() => {
   switch (activeTab.value) {
     case 'api-keys':
       return 'See the API keys that reach this team, and revoke them.'
+    case 'agents':
+      return 'Let cloud agents read secrets without an API key.'
     case 'audit-logs':
       return 'Review every sensitive action across this team.'
     case 'settings':

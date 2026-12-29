@@ -5,6 +5,9 @@ export type AuditAction =
   | 'token.delete'
   | 'token.revoke'
   | 'token.use'
+  | 'agent.login'
+  | 'agent.create'
+  | 'agent.delete'
   | 'variables.read'
   | 'variables.create'
   | 'variables.update'
@@ -30,6 +33,9 @@ export const AUDIT_ACTIONS: AuditAction[] = [
   'token.delete',
   'token.revoke',
   'token.use',
+  'agent.login',
+  'agent.create',
+  'agent.delete',
   'variables.read',
   'variables.create',
   'variables.update',

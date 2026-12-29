@@ -51,6 +51,8 @@ Owners can revoke any of these keys. The key stops working on the team right awa
 
 These routes need a signed-in session: an API key can't list or revoke keys, a team's included.
 
+The short-lived keys of [trusted agents](/docs/core-features/trusted-agents) aren't listed here. Remove the agent to revoke them.
+
 ## Expiry
 
 Every API key may carry an `expiresAt`. After that date the key is refused with `401` and deleted. Rotating a short-lived CI key is as simple as creating a new one; no restart or config push is required.

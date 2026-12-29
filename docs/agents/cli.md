@@ -15,7 +15,7 @@ Catalog: `https://shelve.cloud/.well-known/skills/index.json` (single skill: `sh
 ## Recommended workflow
 
 1. Run **`shelve doctor --json`** to validate config, auth, API, and cache.
-2. Set credentials and project context with environment variables (no prompts):
+2. In an Amp orb or Cursor cloud agent, no credential is needed once a team admin trusts the agent in **Team → Agents** (`AGENT_NOT_TRUSTED` prints the identity to trust). Anywhere else, set credentials and project context with environment variables (no prompts):
    - `SHELVE_TOKEN`
    - `SHELVE_TEAM_SLUG`
    - `SHELVE_PROJECT`

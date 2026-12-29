@@ -224,6 +224,23 @@ export const variableValues = pgTable('variable_values', {
   index('variable_values_env_idx').on(table.environmentId),
 ])
 
+/** Cloud agents trusted to read a project's variables: they sign in with their platform's identity token instead of an API key. */
+export const trustedAgents = pgTable('trusted_agents', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
+  // The agent's identity as `verifyAgentToken` returns it, such as `amp:workspace:<id>:project:<id>`.
+  identity: varchar({ length: 512 }).notNull(),
+  teamId: bigint({ mode: 'number' }).references(() => teams.id, { onDelete: 'cascade' }).notNull(),
+  projectId: bigint({ mode: 'number' }).references(() => projects.id, { onDelete: 'cascade' }).notNull(),
+  environmentIds: jsonb().$type<number[]>().notNull(),
+  // The keys the agent gets act as this member.
+  createdById: bigint({ mode: 'number' }).references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  lastUsedAt: timestamp(),
+  ...timestamps,
+}, (table) => [
+  uniqueIndex('trusted_agents_project_identity_idx').on(table.projectId, table.identity),
+  index('trusted_agents_team_idx').on(table.teamId),
+])
+
 /** API keys, Better Auth's `apikey` model with its field names. Scopes, the IP allowlist and `lastUsedIp` are Shelve's. */
 export const apiKeys = pgTable('api_keys', {
   id: bigint({ mode: 'number' }).primaryKey().generatedByDefaultAsIdentity(),
@@ -239,6 +256,10 @@ export const apiKeys = pgTable('api_keys', {
   expiresAt: timestamp(),
   lastRequest: timestamp(),
   lastUsedIp: varchar({ length: 45 }),
+  // Set on the short-lived keys trusted agents get, so removing the agent revokes them.
+  trustedAgentId: bigint({ mode: 'number' }).references(() => trustedAgents.id, { onDelete: 'cascade' }),
+  // The agent's thread or run on its platform, for the audit log.
+  agentRun: varchar({ length: 128 }),
   configId: varchar({ length: 32 }).default('default').notNull(),
   prefix: varchar({ length: 32 }),
   enabled: boolean().default(true).notNull(),
@@ -257,6 +278,7 @@ export const apiKeys = pgTable('api_keys', {
   uniqueIndex('api_keys_key_idx').on(table.key),
   index('api_keys_reference_idx').on(table.referenceId),
   index('api_keys_start_idx').on(table.start),
+  index('api_keys_trusted_agent_idx').on(table.trustedAgentId),
 ])
 
 export const cliDeviceAuth = pgTable('cli_device_auth', {
@@ -406,6 +428,17 @@ export const apiKeysRelations = relations(apiKeys, ({ one }) => ({
     fields: [apiKeys.referenceId],
     references: [users.id],
   })
+}))
+
+export const trustedAgentsRelations = relations(trustedAgents, ({ one }) => ({
+  project: one(projects, {
+    fields: [trustedAgents.projectId],
+    references: [projects.id],
+  }),
+  createdBy: one(users, {
+    fields: [trustedAgents.createdById],
+    references: [users.id],
+  }),
 }))
 
 export const environmentsRelations = relations(environments, ({ one, many }) => ({

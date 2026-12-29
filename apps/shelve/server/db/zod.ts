@@ -14,6 +14,13 @@ export const userSchema = z.object({
   updatedAt: z.date(),
 })
 
+export const apiKeyScopesSchema = z.object({
+  teamIds: z.array(z.number().int().positive()).optional(),
+  projectIds: z.array(z.number().int().positive()).optional(),
+  environmentIds: z.array(z.number().int().positive()).optional(),
+  permissions: z.array(z.enum(['read', 'write'])).min(1),
+})
+
 export const idParamsSchema = z.object({
   id: z.coerce.number({
     error: 'ID is required',

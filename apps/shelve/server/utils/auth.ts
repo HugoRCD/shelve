@@ -17,6 +17,8 @@ export type AuthApiKey = {
   start: string
   name: string
   scopes: ApiKeyScopes
+  /** The thread or run of the trusted agent the key was issued to. */
+  agentRun: string | null
 }
 
 /**
