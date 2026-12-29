@@ -1,6 +1,6 @@
 import { defineCommand } from 'citty'
 import type { User } from '@types'
-import { loadShelveConfig } from '../utils'
+import { hasNoFlag, loadShelveConfig } from '../utils'
 import { BaseService } from '../services/base'
 import { cliIntro, cliSuccess } from '../utils/output'
 
@@ -20,10 +20,10 @@ export default defineCommand({
       description: 'Paste an API key instead of browser device login',
       default: false,
     },
-    noBrowser: {
+    'no-browser': {
       type: 'boolean',
       description: 'Do not open a browser; show the authorization URL and code only',
-      default: false,
+      required: false,
     },
   },
   async run({ args }) {
@@ -33,7 +33,7 @@ export default defineCommand({
 
     const { user } = await BaseService.getToken(true, args.token, {
       withToken: args.withToken,
-      noBrowser: args.noBrowser,
+      noBrowser: hasNoFlag(args, 'browser'),
     }) as { user: User, token: string }
 
     cliSuccess(

@@ -16,6 +16,7 @@ import {
   handleCancel,
   loadShelveConfig,
   loadTemplate,
+  hasNoFlag,
   parseDuration,
   resolveReferences,
   type ParsedTemplate,
@@ -106,6 +107,7 @@ export default defineCommand({
     let environment: Environment | null = null
     const envName = runArgs.env || defaultEnv
     if (!envName) handleCancel('No environment specified. Pass --env or set `defaultEnv` in shelve.json.')
+    if (offlineOnly && runArgs.noCache) handleCancel('--offline only uses the cache, so it can\'t be combined with --no-cache.')
     const cacheInput = (env: string): CacheKeyInput => ({
       url,
       teamSlug: slug,
@@ -116,7 +118,7 @@ export default defineCommand({
     let variables: EnvVarExport[]
 
     if (offlineOnly) {
-      const cached = token ? CacheService.read(cacheInput(envName), token, 0) : null
+      const cached = token ? CacheService.read(cacheInput(envName), token, Infinity) : null
       if (!cached) handleCancel('Offline cache not found for this project/environment.')
       variables = cached!
       cliInfo('Using offline cache (network skipped).')
@@ -130,8 +132,10 @@ export default defineCommand({
           slug,
         })
         if (!noCache && token) CacheService.write(cacheInput(envName), token, variables)
+        if (noCache) CacheService.removeShared(cacheInput(envName))
       } catch (err) {
-        if (noCache) {
+        const refused = CacheService.removeIfRefused(cacheInput(envName), token, err)
+        if (noCache || refused) {
           const apiError = toCliError(err, 'FETCH_FAILED')
           cliError({
             code: apiError.code,
@@ -146,7 +150,7 @@ export default defineCommand({
             code: apiError.code,
             message: formatCliError(err, 'Failed to fetch secrets from Shelve and no offline cache is available'),
             status: apiError.status,
-            hint: 'Run `shelve pull` once while online, or pass --offline when a cache exists.',
+            hint: 'Run `shelve run` once while online, or pass --offline when a cache exists.',
           })
         }
         cliWarn('Failed to fetch from Shelve; falling back to encrypted cache.')
@@ -213,7 +217,7 @@ function normalizeArgs(args: Record<string, unknown>): RunArgs {
     env: typeof args.env === 'string' ? args.env : undefined,
     template: typeof args.template === 'string' ? args.template : undefined,
     offline: args.offline === true,
-    noCache: args['no-cache'] === true || args.noCache === true,
+    noCache: hasNoFlag(args, 'cache'),
     cacheTtl: typeof args['cache-ttl'] === 'string' ? args['cache-ttl'] as string : undefined,
     watch: args.watch === true,
     restartOnChange: args['restart-on-change'] === true || args.restartOnChange === true,
@@ -452,12 +456,11 @@ function startWatch(opts: WatchOpts): void {
         slug: opts.slug,
         quiet: true,
       })
+      // Every poll, changed or not: an earlier refusal may have deleted the cache.
+      if (!opts.noCache && opts.token) CacheService.write(opts.cacheInput(opts.envName), opts.token, next)
       const fp = fingerprint(next)
       if (lastPrint && fp !== lastPrint) {
         cliInfo('Variables changed — reloading child process.')
-        if (!opts.noCache && opts.token) {
-          CacheService.write(opts.cacheInput(opts.envName), opts.token, next)
-        }
         const env = buildEnv(next, opts.template, opts.envName)
         if (opts.restartOnChange) {
           const old = opts.getChild() as ChildWithFlag
@@ -471,6 +474,7 @@ function startWatch(opts: WatchOpts): void {
       }
       lastPrint = fp
     } catch (err) {
+      CacheService.removeIfRefused(opts.cacheInput(opts.envName), opts.token, err)
       debugLog('Watch poll failed', err)
     } finally {
       inFlight = false

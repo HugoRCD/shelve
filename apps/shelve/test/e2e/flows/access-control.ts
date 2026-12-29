@@ -205,6 +205,26 @@ export function registerAccessControlTests(ctx: E2EContext) {
     }
   })
 
+  test('a token restricted to a project or an environment sees its owner in the team, but no teammate', async () => {
+    const paths = [`/api/teams/${ctx.teamSlug}`, `/api/teams?slug=${ctx.teamSlug}`, '/api/teams']
+    const readMembers = async (token: string) => {
+      const emails: string[][] = []
+      for (const path of paths) {
+        const found = [await (await withToken(token, path)).json()].flat() as Team[]
+        emails.push(found.find(({ slug }) => slug === ctx.teamSlug)!.members.map(({ user }) => user.email).sort())
+      }
+      return emails
+    }
+    const read: ApiKeyScopes = { permissions: ['read'] }
+    const everyone = ['e2e@shelve.cloud', intruderEmail].sort()
+
+    for (const scope of [{ projectIds: [ctx.projectId] }, { environmentIds: [environments[0]!.id] }]) {
+      expect(await readMembers(await createToken('no-teammates', { ...read, ...scope }))).toEqual(paths.map(() => ['e2e@shelve.cloud']))
+    }
+    // Asked after the restricted tokens: the team is cached, so what they get must not stick.
+    expect(await readMembers(await createToken('whole-team', { ...read, teamIds: [team.id] }))).toEqual(paths.map(() => everyone))
+  })
+
   test('looking a team up by slug requires being a member', async () => {
     await expect(intruder(`/api/teams?slug=${otherTeam.slug}`)).rejects.toMatchObject({ statusCode: 403 })
   })

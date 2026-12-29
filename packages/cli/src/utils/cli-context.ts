@@ -90,6 +90,16 @@ export function isNonInteractiveExplicit(): boolean {
   return nonInteractiveFlag
 }
 
+/**
+ * Whether `--no-<name>` was passed. citty reads it as `<name>: false`, and `--no-<name>=true` as `"<name>=true": false`.
+ * The camelCase spelling stays an ordinary flag.
+ */
+export function hasNoFlag(args: Record<string, unknown>, name: string): boolean {
+  return args[name] === false
+    || args[`${name}=true`] === false
+    || args[`no${name.charAt(0).toUpperCase()}${name.slice(1)}`] === true
+}
+
 export function getCommandFromArgv(argv: string[] = process.argv): string | undefined {
   for (const arg of argv.slice(2)) {
     if (arg === '--') break
