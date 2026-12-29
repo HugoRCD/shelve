@@ -1,5 +1,39 @@
 # @shelve/cli
 
+## 5.4.0
+
+### Minor Changes
+
+- [#847](https://github.com/HugoRCD/shelve/pull/847) [`26f7b24`](https://github.com/HugoRCD/shelve/commit/26f7b246b9a1ab010e46402fede010bdcc1dd2a4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The CLI signs in with the platform's identity in Devin sessions and in GitHub Actions jobs with `id-token: write`. Code on Vercel, such as an Eve agent's tools, reads secrets with `getSecrets` from `@shelve/cli/vercel`.
+
+- [#847](https://github.com/HugoRCD/shelve/pull/847) [`26f7b24`](https://github.com/HugoRCD/shelve/commit/26f7b246b9a1ab010e46402fede010bdcc1dd2a4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Without an API key, `shelve run` in an agent now prints a link and a number to approve instead of failing with `AUTH_REQUIRED`. Running the command again picks up the approval. It only asks the server you chose: when a repository names another one, set `SHELVE_URL` if you trust it.
+
+- [#847](https://github.com/HugoRCD/shelve/pull/847) [`26f7b24`](https://github.com/HugoRCD/shelve/commit/26f7b246b9a1ab010e46402fede010bdcc1dd2a4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve import ~/code` finds the `.env` files in a folder and adds what Shelve lacks, to the right projects and environments. When several projects use the same value, you can share it with the team instead of copying it. It only adds to a project your team already has when you select it or pass `--into`, and it leaves out names that make programs load code, such as `NODE_OPTIONS`. It never replaces a value, prints names only, and leaves your files as they are.
+
+- [#847](https://github.com/HugoRCD/shelve/pull/847) [`26f7b24`](https://github.com/HugoRCD/shelve/commit/26f7b246b9a1ab010e46402fede010bdcc1dd2a4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve request STRIPE_SECRET_KEY` lets an agent ask for a missing secret with a link, instead of having you paste it into the chat. The first approval link also lists the names in `.env.example`, and `shelve run` tells an agent which of them Shelve doesn't have.
+
+- [#846](https://github.com/HugoRCD/shelve/pull/846) [`2c81aa8`](https://github.com/HugoRCD/shelve/commit/2c81aa8218075d971c7ac3e3c09252bae1296a00) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve run` no longer passes the `SHELVE_TOKEN` from your shell to the command it runs, so a log or a dependency that dumps the environment doesn't expose that API key. A project variable or template entry named `SHELVE_TOKEN` is still passed. A command that runs `shelve` itself has to get its secrets from the outer `shelve run`, or use a key stored by `shelve login`.
+
+- [#847](https://github.com/HugoRCD/shelve/pull/847) [`26f7b24`](https://github.com/HugoRCD/shelve/commit/26f7b246b9a1ab010e46402fede010bdcc1dd2a4) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve run` and `getSecrets` also return the secrets your team shares with the project. `shelve run` adds your personal ones after your next `shelve login`, and says which names come from the team or from you. `pull`, `push`, `diff` and `sync` still only use the project's own variables.
+
+- [#846](https://github.com/HugoRCD/shelve/pull/846) [`2c81aa8`](https://github.com/HugoRCD/shelve/commit/2c81aa8218075d971c7ac3e3c09252bae1296a00) Thanks [@HugoRCD](https://github.com/HugoRCD)! - In an Amp orb or a Cursor cloud agent, the CLI signs in with the agent's own identity when there is no `SHELVE_TOKEN` or stored key. `shelve doctor` prints the identity a team admin needs to trust.
+
+### Patch Changes
+
+- [#830](https://github.com/HugoRCD/shelve/pull/830) [`57f573b`](https://github.com/HugoRCD/shelve/commit/57f573bf0ab57f1fd9767dce5e01d3cbae289717) Thanks [@HugoRCD](https://github.com/HugoRCD)! - The `allowPull` description in `schema.json` now says what it does: it stops `shelve pull` and `shelve sync` from writing an environment's values to the `.env` file, and doesn't stop `shelve run` or the API from reading them.
+
+- [#849](https://github.com/HugoRCD/shelve/pull/849) [`732c9a9`](https://github.com/HugoRCD/shelve/commit/732c9a9f3ebf9ef899f89f9fe2c86f6e16ec8cf7) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve login --no-browser` now works. The flag was ignored before, so the CLI still opened your browser. `shelve login --help` shows that spelling instead of `--noBrowser`, which keeps working.
+
+  `shelve run --no-cache` now works. The flag was ignored before, so the CLI still read and wrote the cache. The first successful run in each project and environment deletes the file that older versions wrote anyway. Combining the flag with `--offline` is now an error.
+
+  `shelve run --cache-ttl 0` now means that the CLI never falls back to the cache. It used to accept a cache of any age.
+
+- [#849](https://github.com/HugoRCD/shelve/pull/849) [`732c9a9`](https://github.com/HugoRCD/shelve/commit/732c9a9f3ebf9ef899f89f9fe2c86f6e16ec8cf7) Thanks [@HugoRCD](https://github.com/HugoRCD)! - `shelve run` no longer starts your command from its offline cache when Shelve refuses the API key, for example after you revoked it. It fails and deletes the cache of that key for the environment. The cache still works when Shelve can't be reached, unless its date is in the future because the clock was ahead.
+
+  Each API key now has its own cache file, so a refused key doesn't delete the cache of another one. After updating, run `shelve run` online once in each project and environment. Until then, neither `--offline` nor the automatic fallback has a cache to use. If you also use an older CLI on the same machine, it loses its offline copy whenever the new version runs.
+
+  After each successful fetch, `shelve run` also deletes the cache files that it hasn't used for 30 days, unless you pass `--no-cache`.
+
 ## 5.3.1
 
 ### Patch Changes
