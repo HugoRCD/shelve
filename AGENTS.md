@@ -6,7 +6,7 @@ Shelve is an open-source secrets management platform (web apps + CLI) built as a
 - Non-standard build/typecheck commands:
 `pnpm build` runs `turbo run build`.
 `pnpm typecheck` runs `turbo run typecheck`.
-- Every feature, fix, or notable change **must** include a changeset (`pnpm changeset`). See [Changesets](docs/agents/changesets.md).
+- Every feature, fix, or notable change to the app or the CLI **must** include a changeset (`pnpm changeset`). See [Changesets](docs/agents/changesets.md).
 
 More details (progressive disclosure):
 - [Monorepo and layout](docs/agents/monorepo.md)
