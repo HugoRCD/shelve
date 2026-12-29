@@ -66,58 +66,61 @@ useSeoMeta({
 })
 
 definePageMeta({
-  title: 'User Profile',
+  title: 'Profile',
 })
 </script>
 
 <template>
-  <div v-if="user" class="space-y-8">
-    <PageSection
-      title="Personal Information"
-      description="Update your personal information"
-      :image="user.avatar"
-    >
-      <form class="flex flex-col" @submit.prevent="updateCurrentUser">
-        <div class="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-6">
-          <div class="sm:col-span-3">
-            <UFormField label="Username">
-              <UInput v-model="user.username" class="w-full" />
-            </UFormField>
-          </div>
-          <div class="sm:col-span-3">
-            <UFormField label="Email">
-              <UInput v-model="user.email" disabled class="w-full" />
-            </UFormField>
-          </div>
-          <div class="sm:col-span-4">
-            <UFormField label="Avatar">
-              <UInput v-model="user.avatar" class="w-full" />
-            </UFormField>
-          </div>
-        </div>
-        <div class="mt-6 flex items-center justify-between gap-2">
-          <UButton type="submit" :loading="updateLoading">
-            Save
-          </UButton>
-          <UButton color="error" @click="deleteAccount">
-            Delete Account
-          </UButton>
-        </div>
-      </form>
-    </PageSection>
+  <PageSection v-if="user" title="Account" description="Who you are, and where you're signed in.">
+    <template #tabs>
+      <NavigationTabs where="user" />
+    </template>
 
-    <PageSection
+    <form @submit.prevent="updateCurrentUser">
+      <SettingsCard title="Personal information" description="Your teammates see your username and avatar.">
+        <UFormField label="Username">
+          <UInput v-model="user.username" class="w-full" />
+        </UFormField>
+        <UFormField label="Email">
+          <UInput v-model="user.email" disabled class="w-full" />
+        </UFormField>
+        <UFormField label="Avatar" help="The address of an image.">
+          <div class="flex items-center gap-2">
+            <UAvatar :src="user.avatar" :alt="user.username" class="ring ring-default" />
+            <UInput v-model="user.avatar" class="w-full" />
+          </div>
+        </UFormField>
+        <template #footer>
+          <UButton type="submit" size="sm" :loading="updateLoading" label="Save" />
+        </template>
+      </SettingsCard>
+    </form>
+
+    <SettingsCard
       title="Sessions"
-      description="Sign out of Shelve in every other browser and device. This one stays signed in, and API keys, including the CLI's, keep working."
+      description="Sign out of every other browser and device. This one stays signed in, and API keys, including the CLI's, keep working."
     >
       <UButton
         label="Sign out of other devices"
-        variant="soft"
+        variant="outline"
+        size="sm"
         icon="lucide:log-out"
         :loading="signOutOthersLoading"
-        class="size-fit"
+        class="self-start md:self-end"
         @click="signOutOtherDevices"
       />
-    </PageSection>
-  </div>
+    </SettingsCard>
+
+    <SettingsCard title="Delete account" description="Removes your account for good. This can't be undone.">
+      <UButton
+        color="error"
+        variant="subtle"
+        size="sm"
+        icon="lucide:trash-2"
+        label="Delete account"
+        class="self-start md:self-end"
+        @click="deleteAccount"
+      />
+    </SettingsCard>
+  </PageSection>
 </template>

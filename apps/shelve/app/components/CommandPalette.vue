@@ -190,19 +190,20 @@ function playAction(item: CommandItem, index: number) {
     :modal="false"
     :dismissible="false"
     :ui="{
-      content: 'bg-muted max-w-2xl',
+      content: 'lit top-auto bottom-20 max-w-xl translate-y-0 divide-y-0 ring-0',
     }"
   >
     <template #content>
-      <div class="py-2 flex flex-col shadow-2xl">
-        <div class="screen-container">
+      <div class="flex flex-col">
+        <div class="max-h-[400px] overflow-hidden">
           <div v-if="allFilteredItems.length === 0" class="px-4 py-6 text-center">
             <UIcon name="lucide:search-x" class="mx-auto mb-2 size-8 text-muted" />
             <p class="text-sm text-muted">
               No results found for "{{ search }}"
             </p>
             <div v-if="search" class="mt-4 flex justify-center">
-              <CustomButton
+              <UButton
+                variant="outline"
                 :label="`Create ${search} team`"
                 loading-auto
                 @click="createTeam(search)"
@@ -225,8 +226,8 @@ function playAction(item: CommandItem, index: number) {
               >
                 <div ref="scrollContainerRef" class="max-h-[400px] overflow-y-auto scroll-smooth">
                   <div v-for="(group, groupIndex) in filteredCommandGroups" :key="group.id" class="group">
-                    <div class="px-3 pt-2 flex items-center justify-between">
-                      <span class="text-sm font-semibold text-muted">
+                    <div class="flex items-center justify-between px-4 pt-3 pb-1">
+                      <span class="text-xs font-medium text-muted">
                         {{ group.label }}
                       </span>
 
@@ -241,7 +242,7 @@ function playAction(item: CommandItem, index: number) {
                       </button>
                     </div>
 
-                    <div class="space-y-1">
+                    <div class="px-2 pb-1">
                       <div
                         v-for="(item, itemIndex) in group.items"
                         :key="item.id"
@@ -254,15 +255,15 @@ function playAction(item: CommandItem, index: number) {
                         @click="playAction(item, getItemGlobalIndex(groupIndex, itemIndex))"
                       >
                         <div v-if="item.isAvatar" class="flex-shrink-0">
-                          <UAvatar :src="item.icon" size="sm" :alt="item.label" />
+                          <UAvatar :src="item.icon" size="2xs" :alt="item.label" />
                         </div>
-                        <UIcon v-else :name="item.icon" class="size-5 text-highlighted" />
+                        <UIcon v-else :name="item.icon" class="mx-0.5 size-4 shrink-0 text-muted" />
 
-                        <div class="flex flex-col flex-1">
-                          <span class="text-sm font-medium text-highlighted">
+                        <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                          <span class="truncate text-sm text-highlighted">
                             {{ item.label }}
                           </span>
-                          <span v-if="item.description" class="text-xs text-muted">
+                          <span v-if="item.description" class="truncate text-xs text-dimmed max-sm:hidden">
                             {{ item.description }}
                           </span>
                         </div>
@@ -270,16 +271,16 @@ function playAction(item: CommandItem, index: number) {
                         <UIcon
                           v-if="item.hasSubmenu"
                           name="lucide:chevron-right"
-                          class="size-4 text-highlighted"
+                          class="size-4 text-dimmed"
                         />
                         <UIcon
                           v-else-if="item.active"
                           name="lucide:check"
-                          class="size-5 text-highlighted"
+                          class="size-4 text-highlighted"
                         />
                       </div>
                     </div>
-                    <Separator class="group-last:hidden my-2" />
+                    <USeparator class="mt-1 group-last:hidden" />
                   </div>
                 </div>
               </Motion>
@@ -287,34 +288,31 @@ function playAction(item: CommandItem, index: number) {
           </div>
         </div>
 
-        <div>
-          <Separator />
-          <div class="px-2 pt-2 flex items-center justify-between">
-            <div class="text-xs font-mono flex items-center gap-1 text-muted/50">
-              <UIcon name="custom:shelve" />
-              <span>
-                {{ version }}
-              </span>
+        <div class="flex items-center justify-between border-t border-default bg-muted px-4 py-2.5">
+          <div class="text-xs font-mono flex items-center gap-1 text-dimmed">
+            <UIcon name="custom:shelve" />
+            <span>
+              {{ version }}
+            </span>
+          </div>
+          <div class="max-sm:hidden flex flex-wrap justify-center gap-x-4 text-xs text-muted">
+            <div class="space-x-1">
+              <UKbd value="↑" variant="subtle" />
+              <UKbd value="↓" variant="subtle" />
+              <span class="shortcut-label">to navigate</span>
             </div>
-            <div class="max-sm:hidden flex flex-wrap justify-center gap-x-4 text-xs text-muted">
-              <div class="space-x-1">
-                <UKbd value="↑" variant="subtle" />
-                <UKbd value="↓" variant="subtle" />
-                <span class="shortcut-label">to navigate</span>
-              </div>
-              <div class="space-x-1">
-                <UKbd value="Enter" variant="subtle" />
-                <span class="shortcut-label">to select</span>
-              </div>
-              <div class="space-x-1">
-                <UKbd value="Esc" variant="subtle" />
-                <span class="shortcut-label">to close</span>
-              </div>
-              <div v-if="subMenuState.active" class="space-x-1">
-                <UKbd value="⌘" variant="subtle" />
-                <UKbd value="⌫" variant="subtle" />
-                <span class="shortcut-label">to go back</span>
-              </div>
+            <div class="space-x-1">
+              <UKbd value="Enter" variant="subtle" />
+              <span class="shortcut-label">to select</span>
+            </div>
+            <div class="space-x-1">
+              <UKbd value="Esc" variant="subtle" />
+              <span class="shortcut-label">to close</span>
+            </div>
+            <div v-if="subMenuState.active" class="space-x-1">
+              <UKbd value="⌘" variant="subtle" />
+              <UKbd value="⌫" variant="subtle" />
+              <span class="shortcut-label">to go back</span>
             </div>
           </div>
         </div>
@@ -326,33 +324,11 @@ function playAction(item: CommandItem, index: number) {
 <style scoped>
 @reference '../assets/css/index.css';
 
-.screen-container {
-  @apply bg-default/80 m-2 rounded-lg max-h-[400px] overflow-hidden;
-  box-shadow: inset 3px 3px 5px rgba(173, 173, 173, 0.3);
-}
-
-.dark .screen-container {
-  box-shadow: inset 3px 3px 10px rgb(0 0 0 / 0.2);
-}
-
 .command-item {
-  @apply cursor-pointer flex items-center gap-3 rounded-lg m-2 px-3 py-2.5;
-  @apply hover:bg-muted relative overflow-hidden;
+  @apply relative flex cursor-pointer items-center gap-3 overflow-hidden rounded-md px-2 py-2 hover:bg-muted;
 }
 
 .command-item.selected {
-  @apply bg-accented/50;
-}
-
-.command-item.selected.active {
-  @apply bg-accented/70;
-}
-
-.command-item.has-submenu {
-  @apply pr-2;
-}
-
-.command-item.has-submenu:hover {
-  @apply bg-muted/70;
+  @apply bg-elevated;
 }
 </style>

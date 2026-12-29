@@ -60,16 +60,13 @@ async function deleteUser(id: number) {
 
 const columns: TableColumn<User>[] = [
   {
-    accessorKey: 'avatar',
-    header: 'Avatar',
-  },
-  {
     accessorKey: 'username',
     header: 'Username',
   },
   {
     accessorKey: 'email',
     header: 'Email',
+    meta: { class: { th: 'w-1/5' } },
   },
   {
     accessorKey: 'role',
@@ -95,13 +92,14 @@ const columns: TableColumn<User>[] = [
       return h(UButton, {
         color: 'neutral',
         variant: 'ghost',
-        label: 'Created At',
+        size: 'xs',
+        label: 'Created',
         icon: isSorted
           ? isSorted === 'asc'
             ? 'i-lucide-arrow-up-narrow-wide'
             : 'i-lucide-arrow-down-wide-narrow'
           : 'i-lucide-arrow-up-down',
-        class: '-mx-2.5',
+        class: '-mx-2 font-normal text-muted',
         onClick: () => column.toggleSorting(column.getIsSorted() === 'asc')
       })
     },
@@ -114,20 +112,21 @@ const columns: TableColumn<User>[] = [
       return h(UButton, {
         color: 'neutral',
         variant: 'ghost',
-        label: 'Updated At',
+        size: 'xs',
+        label: 'Updated',
         icon: isSorted
           ? isSorted === 'asc'
             ? 'i-lucide-arrow-up-narrow-wide'
             : 'i-lucide-arrow-down-wide-narrow'
           : 'i-lucide-arrow-up-down',
-        class: '-mx-2.5',
+        class: '-mx-2 font-normal text-muted',
         onClick: () => column.toggleSorting(column.getIsSorted() === 'asc')
       })
     },
   },
   {
     accessorKey: 'actions',
-    header: 'Actions',
+    header: '',
   },
 ]
 
@@ -138,7 +137,7 @@ const items = (row: User) => [
   [
     {
       label: 'Set as Admin',
-      icon: 'heroicons:shield-check-20-solid',
+      icon: 'lucide:shield-check',
       onSelect: () => {
         if (row.role === Role.ADMIN) {
           toast.success('User is already an admin')
@@ -149,7 +148,7 @@ const items = (row: User) => [
     },
     {
       label: 'Set as User',
-      icon: 'heroicons:user-circle-20-solid',
+      icon: 'lucide:circle-user',
       onSelect: () => {
         changeUserRole(row.id, Role.USER)
       },
@@ -158,7 +157,7 @@ const items = (row: User) => [
   [
     {
       label: 'Delete',
-      icon: 'heroicons:trash-20-solid',
+      icon: 'lucide:trash-2',
       color: 'error',
       onSelect: () => {
         if (row.role === Role.ADMIN) {
@@ -205,26 +204,25 @@ useSeoMeta({
 
 <template>
   <PageSection
-    title="Stats"
-    description="All applications stats"
+    title="Administration"
+    description="Across every team."
   >
-    <template #trailing>
+    <template #tabs>
+      <NavigationTabs where="admin" />
+    </template>
+
+    <template #actions>
+      <UInput v-model="search" size="sm" placeholder="Search users" aria-label="Search users" icon="lucide:search" />
       <UButton
         label="Clear cache"
-        variant="soft"
+        variant="outline"
         size="sm"
-        icon="i-lucide-trash"
+        icon="lucide:trash-2"
         loading-auto
         @click="deleteCache"
       />
     </template>
     <AdminStats />
-  </PageSection>
-  <USeparator class="my-4" />
-  <PageSection
-    title="Admin"
-    description="Manage users and their roles"
-  >
     <UTable
       ref="table"
       v-model:pagination="pagination"
@@ -236,63 +234,63 @@ useSeoMeta({
       :pagination-options="{
         getPaginationRowModel: getPaginationRowModel()
       }"
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
     >
-      <template #avatar-cell="{ row }">
-        <UAvatar :src="row.original.avatar" :alt="row.original.username" size="sm" img-class="object-cover" />
-      </template>
       <template #username-cell="{ row }">
-        <ULink v-if="row.original.authType === AuthType.GITHUB" :to="`https://github.com/${row.original.username}`" target="_blank">
-          <span class="text-highlighted">
+        <span class="flex items-center gap-2.5">
+          <UAvatar :src="row.original.avatar" :alt="row.original.username" size="xs" />
+          <ULink v-if="row.original.authType === AuthType.GITHUB" :to="`https://github.com/${row.original.username}`" target="_blank" class="truncate text-highlighted hover:underline">
             {{ row.original.username }}
-          </span>
-        </ULink>
-        <span v-else>{{ row.original.username }}</span>
+          </ULink>
+          <span v-else class="truncate">{{ row.original.username }}</span>
+        </span>
+      </template>
+      <template #email-cell="{ row }">
+        <p class="truncate" :title="row.original.email">
+          {{ row.original.email }}
+        </p>
       </template>
       <template #role-cell="{ row }">
-        <UBadge :label="row.original.role.toUpperCase()" :color="row.original.role === Role.ADMIN ? 'primary' : 'neutral'" variant="subtle" />
+        <UBadge :label="capitalize(row.original.role)" variant="subtle" />
       </template>
       <template #authType-cell="{ row }">
-        <div class="flex items-center justify-center">
+        <div class="flex items-center">
           <UIcon
             v-if="row.original.authType === AuthType.GITHUB"
             name="i-simple-icons-github"
-            class="size-5"
+            class="size-4"
           />
           <UIcon
             v-else-if="row.original.authType === AuthType.GOOGLE"
             name="i-simple-icons-google"
-            class="size-5"
+            class="size-4"
           />
           <UIcon
             v-else-if="row.original.authType === AuthType.EMAIL"
             name="i-lucide-mail"
-            class="size-5"
+            class="size-4"
           />
         </div>
       </template>
       <template #onboarding-cell="{ row }">
-        <UBadge :label="row.original.onboarding ? 'Yes' : 'No'" :color="row.original.onboarding ? 'success' : 'neutral'" variant="subtle" />
+        <UIcon v-if="row.original.onboarding" name="lucide:check" class="block size-4 text-success" aria-label="Yes" />
+        <span v-else class="text-dimmed">No</span>
       </template>
       <template #cliInstalled-cell="{ row }">
-        <UBadge :label="row.original.cliInstalled ? 'Yes' : 'No'" :color="row.original.cliInstalled ? 'success' : 'neutral'" variant="subtle" />
+        <UIcon v-if="row.original.cliInstalled" name="lucide:check" class="block size-4 text-success" aria-label="Yes" />
+        <span v-else class="text-dimmed">No</span>
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created At" />
+        <DatePopover :date="row.original.createdAt" label="Created" />
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Updated At" />
+        <DatePopover :date="row.original.updatedAt" label="Updated" />
       </template>
       <template #actions-cell="{ row }">
-        <UDropdownMenu :items="items(row.original)">
-          <UButton variant="ghost" icon="heroicons:ellipsis-horizontal-20-solid" />
-        </UDropdownMenu>
+        <div class="flex justify-end">
+          <UDropdownMenu :items="items(row.original)">
+            <UButton variant="ghost" size="sm" icon="lucide:ellipsis" :aria-label="`Actions for ${row.original.username}`" />
+          </UDropdownMenu>
+        </div>
       </template>
     </UTable>
     <div class="flex justify-center pt-4">
@@ -304,9 +302,5 @@ useSeoMeta({
         @update:page="(p) => table?.tableApi?.setPageIndex(p - 1)"
       />
     </div>
-
-    <template #actions>
-      <UInput v-model="search" size="sm" label="Search" placeholder="Search a user" icon="heroicons:magnifying-glass-20-solid" />
-    </template>
   </PageSection>
 </template>

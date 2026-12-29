@@ -25,14 +25,13 @@ function copy() {
 <template>
   <UInput
     v-model="model"
-    :placeholder="type === 'key' ? 'Type your secret key' : 'EMPTY'"
+    :placeholder="type === 'key' ? 'API_KEY' : 'No value'"
     :required="type === 'key'"
     :type="type === 'key' ? 'text' : show ? 'text' : 'password'"
-    :variant="type === 'key' ? 'ghost' : 'soft'"
     autocomplete="off"
     data-1p-ignore
     data-lpignore="true"
-    :ui="{ trailing: 'pe-1', base: 'pe-16' }"
+    :ui="{ trailing: 'pe-1', base: 'pe-16 font-mono' }"
   >
     <template v-if="model?.length" #trailing>
       <div>
@@ -41,9 +40,8 @@ function copy() {
           variant="link"
           size="sm"
           :icon="show ? 'lucide:eye-off' : 'lucide:eye'"
-          aria-label="show ? 'Hide password' : 'Show password'"
+          :aria-label="show ? 'Hide the value' : 'Show the value'"
           :aria-pressed="show"
-          aria-controls="password"
           @click="show = !show"
         />
         <UTooltip
@@ -54,7 +52,7 @@ function copy() {
             :color="copied ? 'success' : 'neutral'"
             variant="link"
             size="sm"
-            :icon="copied ? 'lucide:copy-check' : 'lucide:copy'"
+            :icon="copied ? 'lucide:check' : 'lucide:copy'"
             aria-label="Copy to clipboard"
             @click="copy"
           />

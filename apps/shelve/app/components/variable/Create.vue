@@ -4,6 +4,7 @@ import type { CreateVariablesInput, Environment } from '@types'
 const { environments } = defineProps<{
   environments: Environment[]
 }>()
+const emit = defineEmits<{ close: [] }>()
 
 const { createLoading, createVariables } = useVariablesService()
 const { repos, apps } = useGitHub()
@@ -69,154 +70,119 @@ async function handleCreateVariables() {
     syncWithGitHub: syncWithGitHub.value,
   })
   // Keep what was typed when nothing was saved, e.g. a GitHub sync that needs a GitHub sign-in.
-  if (created) resetForm()
+  if (!created) return
+  resetForm()
+  emit('close')
 }
-
-const items = actionVariablesItem()
 
 const handlePasswordGenerated = (password: string, index: number) => variablesInput.value.variables[index]!.value = password
 </script>
 
 <template>
-  <form id="varCreation" class="relative duration-500" @submit.prevent="handleCreateVariables">
-    <div ref="dropZoneRef">
-      <UCard
-        variant="subtle"
-        :ui="{ root: border }"
-        class="duration-500"
-      >
-        <div :class="{ 'absolute': isOverDropZone, 'hidden': !isOverDropZone }" class="pointer-events-none left-0 top-0 z-40 size-full content-center items-center justify-center">
-          <div class="icon-container flex flex-col items-center gap-2">
-            <UIcon name="lucide:file-up" class="text-primary size-10" />
-            <p class="text-lg font-semibold">
-              Drop your file here
-            </p>
-          </div>
-        </div>
-        <template #header>
-          <div :class="{ 'opacity-30': isOverDropZone }" class="flex items-center justify-between">
-            <div class="flex flex-col">
-              <h2 class="text-lg font-semibold">
-                Environment Variables
-              </h2>
-              <p class="text-sm font-normal text-muted">
-                Manage your environment variables
-              </p>
-            </div>
-            <UDropdownMenu :items :content="{ align: 'start',side: 'right', sideOffset: 8 }">
-              <UButton variant="ghost" icon="heroicons:ellipsis-horizontal-20-solid" />
-            </UDropdownMenu>
-          </div>
-        </template>
-        <div :class="{ 'opacity-30': isOverDropZone }" class="flex flex-col gap-3">
-          <div class="flex w-full flex-col gap-4 md:w-1/3">
-            <h4 class="text-sm font-semibold">
-              Environments
-            </h4>
-            <div class="flex select-none gap-4">
-              <UCheckbox
-                v-for="env in environments"
-                :key="env.id"
-                v-model="selectedEnvironments[env.id]"
-                :name="env.name"
-                :label="capitalize(env.name)"
-              />
-            </div>
-          </div>
-          <Separator class="my-1" />
-          <div class="flex items-center gap-2">
-            <USwitch v-model="autoUppercase" size="sm" label="Auto uppercase" />
-            <UTooltip
-              class="hidden sm:block"
-              :content="{ side: 'right' }"
-              text="Automatically uppercase all variable keys (e.g. Api_Key -> API_KEY)"
-            >
-              <UIcon name="lucide:info" class="text-muted size-4" />
-            </UTooltip>
-          </div>
-          <div class="flex items-center gap-2 mt-2">
-            <USwitch v-model="syncWithGitHub" size="sm" label="Sync with GitHub" :disabled="!apps || apps.length === 0" />
-            <UTooltip
-              class="hidden sm:block"
-              :content="{ side: 'right' }"
-              text="Automatically send your environment variables to GitHub secrets"
-            >
-              <UIcon name="lucide:info" class="text-muted size-4" />
-            </UTooltip>
-            <TextGradient text="New" class="font-normal text-sm" />
-          </div>
-          <Separator class="my-1" />
-          <p class="text-xs font-normal text-muted">
-            You can also paste all your environment variables (.env) as key value pairs to prefilled the form
+  <form id="varCreation" @submit.prevent="handleCreateVariables">
+    <div
+      ref="dropZoneRef"
+      class="panel relative overflow-hidden bg-default"
+      :class="border"
+    >
+      <div v-if="isOverDropZone" class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-default/90">
+        <UIcon name="lucide:file-up" class="size-6 text-highlighted" />
+        <p class="text-sm font-medium text-highlighted">
+          Drop your .env file here
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-start justify-between gap-3 px-(--app-gutter) pt-5">
+        <div>
+          <h3 class="text-sm font-medium text-highlighted">
+            Add variables
+          </h3>
+          <p class="text-sm text-muted">
+            Type them, paste the content of a .env file, or drop the file here.
           </p>
-          <div class="mb-4 flex flex-col gap-3">
-            <div
-              v-for="variable in variablesToCreate"
-              :key="variable"
-              class="relative rounded-lg border border-default p-3"
-            >
-              <div class="flex items-start gap-3">
-                <span class="text-xs text-muted tabular-nums pt-2 select-none">{{ variable }}</span>
-                <div class="flex flex-1 flex-col gap-2">
-                  <div class="flex flex-col gap-2 sm:flex-row">
-                    <div class="w-full flex items-start gap-1">
-                      <UInput
-                        v-model="variablesInput.variables[variable - 1]!.key"
-                        required
-                        class="w-full"
-                        placeholder="e.g. API_KEY"
-                      />
-                      <VariablePrefix v-model="variablesInput.variables[variable - 1]!.key" />
-                    </div>
-                    <div class="w-full flex items-start gap-1">
-                      <UTextarea
-                        v-model="variablesInput.variables[variable - 1]!.value"
-                        required
-                        :rows="1"
-                        :maxrows="4"
-                        class="w-full"
-                        autoresize
-                        placeholder="e.g. 123456"
-                      />
-                      <VariableGenerator @password-generated="handlePasswordGenerated($event, variable - 1)" />
-                    </div>
-                  </div>
-                  <UInput
-                    v-model="variablesInput.variables[variable - 1]!.description"
-                    placeholder="Description (optional)"
-                    class="w-full"
-                  />
-                </div>
-                <UTooltip text="Remove variable" :content="{ side: 'top' }">
-                  <UButton icon="lucide:x" variant="ghost" color="error" size="xs" @click="removeVariable(variable - 1)" />
-                </UTooltip>
-              </div>
-            </div>
-          </div>
         </div>
-        <template #footer>
-          <div :class="{ 'opacity-30': isOverDropZone }" class="flex justify-between gap-4">
-            <div class="flex gap-2">
-              <UButton
-                label="Add variable"
-                size="xs"
-                variant="soft"
-                icon="heroicons:plus-circle-20-solid"
-                @click="addVariable"
+        <input ref="fileInputRef" type="file" accept="text" class="hidden" @change="handleFileUpload">
+        <UButton label="Import .env" size="sm" variant="outline" icon="lucide:file-up" @click="triggerFileInput" />
+      </div>
+
+      <div class="flex flex-col gap-2 px-(--app-gutter) py-4">
+        <div
+          v-for="variable in variablesToCreate"
+          :key="variable"
+          class="flex items-start gap-2 max-sm:border-b max-sm:border-default max-sm:pb-3"
+        >
+          <div class="grid min-w-0 flex-1 gap-2 sm:grid-cols-3">
+            <div class="flex items-start gap-1">
+              <UInput
+                v-model="variablesInput.variables[variable - 1]!.key"
+                required
+                class="w-full"
+                :ui="{ base: 'font-mono' }"
+                placeholder="API_KEY"
+                :aria-label="`Name of variable ${variable}`"
               />
-              <input ref="fileInputRef" type="file" accept="text" style="display: none;" @change="handleFileUpload">
-              <UButton
-                label="Import .env"
-                size="xs"
-                variant="soft"
-                icon="lucide:download"
-                @click="triggerFileInput"
-              />
+              <VariablePrefix v-model="variablesInput.variables[variable - 1]!.key" />
             </div>
-            <UButton label="Save" :loading="createLoading" type="submit" />
+            <div class="flex items-start gap-1">
+              <UTextarea
+                v-model="variablesInput.variables[variable - 1]!.value"
+                required
+                :rows="1"
+                :maxrows="4"
+                class="w-full"
+                :ui="{ base: 'font-mono' }"
+                autoresize
+                placeholder="Value"
+                :aria-label="`Value of variable ${variable}`"
+              />
+              <VariableGenerator @password-generated="handlePasswordGenerated($event, variable - 1)" />
+            </div>
+            <UInput
+              v-model="variablesInput.variables[variable - 1]!.description"
+              placeholder="Description (optional)"
+              class="w-full"
+              :aria-label="`Description of variable ${variable}`"
+            />
           </div>
-        </template>
-      </UCard>
+          <UButton icon="lucide:x" variant="ghost" :aria-label="`Remove variable ${variable}`" @click="removeVariable(variable - 1)" />
+        </div>
+        <UButton
+          label="Add another"
+          size="sm"
+          variant="ghost"
+          icon="lucide:plus"
+          class="self-start"
+          @click="addVariable"
+        />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-8 gap-y-4 border-t border-default px-(--app-gutter) py-4">
+        <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <legend class="sr-only">
+            Environments
+          </legend>
+          <UCheckbox
+            v-for="env in environments"
+            :key="env.id"
+            v-model="selectedEnvironments[env.id]"
+            :name="env.name"
+            :label="capitalize(env.name)"
+          />
+        </fieldset>
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 md:ml-auto">
+          <UTooltip text="Api_Key becomes API_KEY">
+            <USwitch v-model="autoUppercase" size="sm" label="Auto uppercase" />
+          </UTooltip>
+          <UTooltip :text="apps?.length ? 'Also send them to your GitHub secrets' : 'Connect GitHub in Integrations first'">
+            <USwitch v-model="syncWithGitHub" size="sm" label="Sync with GitHub" :disabled="!apps || apps.length === 0" />
+          </UTooltip>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 border-t border-default bg-muted px-(--app-gutter) py-3">
+        <UButton label="Cancel" size="sm" variant="ghost" @click="emit('close')" />
+        <UButton label="Save" size="sm" :loading="createLoading" type="submit" />
+      </div>
     </div>
   </form>
 </template>

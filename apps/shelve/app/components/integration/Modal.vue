@@ -43,18 +43,16 @@ onMounted(() => {
   <UModal
     :close="{ onClick: onClose }"
     :ui="{
-      overlay: 'bg-default/10 backdrop-blur-sm',
-      header: '!p-4',
-      body: '!p-4'
+      header: 'items-center'
     }"
   >
     <template #header>
       <div class="flex items-center gap-3">
-        <div class="bg-elevated p-2 rounded-lg flex items-center justify-center border border-default">
+        <div class="flex size-9 shrink-0 items-center justify-center rounded-md bg-elevated ring ring-default">
           <UIcon :name="integration.icon" class="size-5" />
         </div>
         <div>
-          <h3 class="font-semibold">
+          <h3 class="font-medium">
             Connect {{ integration.name }}
           </h3>
           <p class="text-sm text-muted">

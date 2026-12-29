@@ -62,7 +62,26 @@ const variableToUpdate = computed(() => ({
   }))
 }))
 
+// What's saved, not what the open form holds.
+const saved = computed(() => Object.fromEntries(variable.values.map(({ environmentId, value }) => [environmentId, value])))
+
+const copiedId = ref<number>()
+function copyFor(env: Environment) {
+  copyToClipboard(`${variable.key}=${saved.value[env.id]}`, 'Variable copied to clipboard')
+  copiedId.value = env.id
+  setTimeout(() => {
+    copiedId.value = undefined
+  }, 1500)
+}
+
 const showEdit = ref(false)
+
+const form = useTemplateRef<HTMLFormElement>('form')
+async function addFor(env: Environment) {
+  showEdit.value = true
+  await nextTick()
+  form.value?.querySelector<HTMLInputElement>(`#value-${variable.id}-${env.id}`)?.focus()
+}
 
 const handleClick = (event: MouseEvent) => {
   emit('toggleSelected', event)
@@ -131,121 +150,104 @@ const items = computed(() => [
 
 <template>
   <UContextMenu :items>
-    <UCard variant="subtle" :ui="{ root: isSelected && !showEdit ? 'bg-accented/60' : '' }">
+    <div>
       <div
-        class="flex w-full select-none items-center justify-between gap-4"
-        :class="{ 'cursor-pointer': !showEdit }"
+        class="flex w-full items-stretch transition-colors select-none md:grid md:grid-cols-(--columns)"
+        :class="[showEdit ? 'bg-muted' : 'cursor-pointer', isSelected && !showEdit ? 'bg-elevated' : 'hover:bg-muted']"
         @click="showEdit ? null : handleClick($event)"
       >
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <p class="truncate text-sm font-semibold">
+        <div class="flex min-w-0 flex-1 items-center gap-4 py-3 pl-(--app-gutter)">
+          <UCheckbox :model-value="isSelected" :disabled="showEdit" :aria-label="`Select ${variable.key}`" />
+          <div class="min-w-0 flex-1 pr-3">
+            <p class="truncate font-mono text-sm text-highlighted" :title="variable.key">
               {{ localVariable.key }}
             </p>
-            <UBadge v-if="variable.group" variant="subtle" size="sm" color="neutral">
-              <UIcon name="lucide:folder" class="size-3" />
-              {{ variable.group.name }}
-            </UBadge>
-          </div>
-          <div class="mt-1 flex items-center gap-2">
-            <span
-              v-for="env in environments"
-              :key="env.id"
-              class="flex items-center gap-1 text-xs text-muted"
-            >
-              <span
-                class="size-1.5 rounded-full"
-                :class="environmentsValues[env.id] ? 'bg-success' : 'bg-error'"
-              />
-              {{ capitalize(env.name) }}
-            </span>
+            <p v-if="variable.description" class="truncate text-xs text-dimmed">
+              {{ variable.description }}
+            </p>
+            <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 md:hidden">
+              <span v-for="env in environments" :key="env.id" class="flex items-center gap-1.5 text-xs" :class="saved[env.id] ? 'text-muted' : 'text-dimmed'">
+                <span class="size-1.5 rounded-full" :class="saved[env.id] ? 'bg-success' : 'ring ring-inset ring-(--ui-text-dimmed)'" />
+                {{ capitalize(env.name) }}
+              </span>
+            </div>
           </div>
         </div>
-        <div class="flex shrink-0 items-center gap-3">
-          <p class="hidden text-xs tabular-nums text-muted md:block">
-            <DatePopover :date="variable.updatedAt" label="Last Updated" />
-          </p>
+        <button
+          v-for="env in environments"
+          :key="env.id"
+          type="button"
+          class="group/cell relative flex min-w-0 cursor-pointer items-center justify-center border-l border-default text-muted outline-inverted/40 transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 max-md:hidden"
+          :class="saved[env.id] ? 'hover:bg-elevated' : 'hatch'"
+          :aria-label="saved[env.id] ? `Copy ${variable.key} for ${env.name}` : `${variable.key} has no value in ${env.name}. Add one`"
+          :title="saved[env.id] ? `Copy for ${env.name}` : `No value in ${env.name}. Add one`"
+          @click.stop="saved[env.id] ? copyFor(env) : addFor(env)"
+        >
+          <template v-if="saved[env.id]">
+            <span class="font-mono text-xs tracking-widest group-hover/cell:opacity-0 group-focus-visible/cell:opacity-0">••••••</span>
+            <UIcon :name="copiedId === env.id ? 'lucide:check' : 'lucide:copy'" class="absolute size-3.5 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
+          </template>
+          <UIcon v-else name="lucide:plus" class="size-3.5 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
+        </button>
+        <div class="flex items-center border-l border-default px-3 max-md:hidden">
+          <DatePopover :date="variable.updatedAt" label="Last updated" class="text-xs! text-muted!" />
+        </div>
+        <div class="flex shrink-0 items-center justify-end pr-3">
           <UButton
             variant="ghost"
             icon="lucide:chevron-right"
             size="sm"
+            class="text-dimmed"
+            :aria-label="`Edit ${variable.key}`"
+            :aria-expanded="showEdit"
             :ui="{ leadingIcon: showEdit ? 'rotate-90 transition-transform duration-200' : 'transition-transform duration-200' }"
             @click.stop="showEdit = !showEdit"
           />
         </div>
       </div>
-      <div v-if="showEdit" class="mt-4 flex flex-col gap-2">
-        <form class="flex flex-col gap-6 rounded-md bg-default p-2" @submit.prevent="updateVariable(variableToUpdate)">
-          <div class="overflow-x-auto">
-            <table class="w-full">
-              <thead>
-                <tr class="border-b border-default">
-                  <th class="w-24 px-4 py-2 text-left text-sm font-medium text-muted">
-                    Environment
-                  </th>
-                  <th class="px-4 py-2 text-left text-sm font-medium text-muted">
-                    Value
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr class="border-b border-default">
-                  <td class="px-4 py-2 text-sm font-medium text-muted">
-                    Key
-                  </td>
-                  <td class="px-4 py-2" colspan="2">
-                    <VariableInput v-model="localVariable.key" type="key" class="w-full" />
-                  </td>
-                </tr>
-                <tr class="border-b border-default">
-                  <td class="px-4 py-2 text-sm font-medium text-muted">
-                    Description
-                  </td>
-                  <td class="px-4 py-2" colspan="2">
-                    <UInput v-model="localDescription" placeholder="Optional description" class="w-full" />
-                  </td>
-                </tr>
-                <tr class="border-b border-default">
-                  <td class="px-4 py-2 text-sm font-medium text-muted">
-                    Group
-                  </td>
-                  <td class="px-4 py-2" colspan="2">
-                    <USelectMenu v-model="localGroupId" :items="groupItems" value-key="value" class="w-full" placeholder="No group" />
-                  </td>
-                </tr>
-                <tr v-for="env in environments" :key="env.id" class="border-b border-default">
-                  <td class="px-4 py-2 text-sm font-medium">
-                    <UTooltip :text="`Copy env variables for ${env.name} environment`" :content="{ side: 'top' }">
-                      <span
-                        class="cursor-pointer text-muted transition-colors duration-300 ease-in-out hover:text-highlighted"
-                        @click="copyToClipboard(`${localVariable.key}=${environmentsValues[env.id]}`, 'Variable copied to clipboard')"
-                      >
-                        {{ capitalize(env.name) }}
-                      </span>
-                    </UTooltip>
-                  </td>
-                  <td class="w-full px-4 py-2">
-                    <VariableInput v-model="environmentsValues[env.id]" type="value" class="w-full" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+      <form v-if="showEdit" ref="form" class="flex flex-col gap-5 border-t border-default bg-muted px-(--app-gutter) py-5" @submit.prevent="updateVariable(variableToUpdate)">
+        <div class="grid gap-4 md:grid-cols-3">
+          <UFormField label="Name">
+            <VariableInput v-model="localVariable.key" type="key" class="w-full" />
+          </UFormField>
+          <UFormField label="Description">
+            <UInput v-model="localDescription" placeholder="Optional" class="w-full" />
+          </UFormField>
+          <UFormField label="Group">
+            <USelectMenu v-model="localGroupId" :items="groupItems" value-key="value" class="w-full" placeholder="No group" />
+          </UFormField>
+        </div>
+        <fieldset class="flex flex-col gap-2">
+          <legend class="mb-2 text-sm font-medium text-default">
+            Values
+          </legend>
+          <div v-for="env in environments" :key="env.id" class="flex items-center gap-3">
+            <UTooltip :text="`Copy ${localVariable.key} for ${env.name}`">
+              <button
+                type="button"
+                class="w-28 shrink-0 cursor-pointer truncate text-left text-sm text-muted transition-colors hover:text-highlighted"
+                @click="copyToClipboard(`${localVariable.key}=${environmentsValues[env.id]}`, 'Variable copied to clipboard')"
+              >
+                {{ capitalize(env.name) }}
+              </button>
+            </UTooltip>
+            <VariableInput :id="`value-${variable.id}-${env.id}`" v-model="environmentsValues[env.id]" type="value" class="min-w-0 flex-1" :aria-label="`Value in ${env.name}`" />
           </div>
-          <div class="flex justify-between gap-4">
-            <UButton v-if="canDelete" color="error" variant="ghost" :loading="deleteLoading" @click="deleteVariable(variable.id)">
-              Delete
-            </UButton>
-            <div class="flex w-full justify-end gap-2">
-              <UButton variant="soft" @click="showEdit = false">
-                Close
-              </UButton>
-              <UButton v-if="canUpdate" type="submit" trailing :loading="updateLoading" trailing-icon="lucide:save">
-                Save
-              </UButton>
-            </div>
-          </div>
-        </form>
-      </div>
-    </UCard>
+        </fieldset>
+        <div class="flex items-center justify-end gap-2">
+          <UButton
+            v-if="canDelete"
+            size="sm"
+            variant="ghost"
+            class="mr-auto text-error"
+            label="Delete"
+            :loading="deleteLoading"
+            @click="deleteVariable(variable.id)"
+          />
+          <UButton size="sm" variant="ghost" label="Cancel" @click="showEdit = false" />
+          <UButton v-if="canUpdate" size="sm" type="submit" label="Save" :loading="updateLoading" />
+        </div>
+      </form>
+    </div>
   </UContextMenu>
 </template>

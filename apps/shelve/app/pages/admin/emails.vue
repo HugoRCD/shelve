@@ -82,92 +82,84 @@ useSeoMeta({
 </script>
 
 <template>
-  <div class="space-y-8">
-    <PageSection
-      title="Test new user email"
-      description="Send a test email to a new user"
-    >
-      <div class="flex flex-col gap-4">
-        <div class="grid grid-cols-2 gap-4">
-          <UFormField label="Email">
-            <UInput v-model="newUser.email" placeholder="recipient@example.com" />
-          </UFormField>
-          <UFormField label="Username">
-            <UInput v-model="newUser.username" placeholder="username" />
-          </UFormField>
-        </div>
-        <UButton
-          label="Send email"
-          variant="soft"
-          icon="lucide:mail"
-          :loading
-          class="size-fit"
-          @click="testNewUserMail"
-        />
-      </div>
-    </PageSection>
+  <PageSection title="Administration" description="Send yourself each email to check it.">
+    <template #tabs>
+      <NavigationTabs where="admin" />
+    </template>
 
-    <PageSection
-      title="Test invitation email"
-      description="Send a test invitation email"
-    >
-      <div class="flex flex-col gap-4">
-        <div class="grid grid-cols-2 gap-4">
-          <UFormField label="Email">
-            <UInput v-model="invitationTest.email" placeholder="recipient@example.com" />
-          </UFormField>
-          <UFormField label="Team Name">
-            <UInput v-model="invitationTest.teamName" placeholder="Acme Corp" />
-          </UFormField>
-          <UFormField label="Inviter Name">
-            <UInput v-model="invitationTest.inviterName" placeholder="Hugo" />
-          </UFormField>
-          <UFormField label="Role">
-            <USelect
-              v-model="invitationTest.role"
-              :items="[
-                { label: 'Member', value: TeamRole.MEMBER },
-                { label: 'Admin', value: TeamRole.ADMIN },
-                { label: 'Owner', value: TeamRole.OWNER },
-              ]"
-              value-attribute="value"
-              option-attribute="label"
-            />
-          </UFormField>
-        </div>
-        <UButton
-          label="Send invitation email"
-          variant="soft"
-          icon="lucide:mail"
-          :loading="invitationLoading"
-          class="size-fit"
-          @click="testInvitationMail"
-        />
+    <SettingsCard title="Test new user email" description="Send a test email to a new user">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <UFormField label="Email">
+          <UInput v-model="newUser.email" class="w-full" placeholder="recipient@example.com" />
+        </UFormField>
+        <UFormField label="Username">
+          <UInput v-model="newUser.username" class="w-full" placeholder="username" />
+        </UFormField>
       </div>
-    </PageSection>
+      <UButton
+        label="Send email"
+        size="sm"
+        variant="outline"
+        icon="lucide:mail"
+        :loading
+        class="size-fit"
+        @click="testNewUserMail"
+      />
+    </SettingsCard>
 
-    <PageSection
-      title="Test OTP email"
-      description="Send a test OTP verification email"
-    >
-      <div class="flex flex-col gap-4">
-        <div class="grid grid-cols-2 gap-4">
-          <UFormField label="Email">
-            <UInput v-model="otpTest.email" placeholder="recipient@example.com" />
-          </UFormField>
-          <UFormField label="OTP Code">
-            <UInput v-model="otpTest.otp" placeholder="123456" maxlength="6" />
-          </UFormField>
-        </div>
-        <UButton
-          label="Send OTP email"
-          variant="soft"
-          icon="lucide:mail"
-          :loading="otpLoading"
-          class="size-fit"
-          @click="testOtpMail"
-        />
+    <SettingsCard title="Test invitation email" description="Send a test invitation email">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <UFormField label="Email">
+          <UInput v-model="invitationTest.email" class="w-full" placeholder="recipient@example.com" />
+        </UFormField>
+        <UFormField label="Team Name">
+          <UInput v-model="invitationTest.teamName" class="w-full" placeholder="Acme Corp" />
+        </UFormField>
+        <UFormField label="Inviter Name">
+          <UInput v-model="invitationTest.inviterName" class="w-full" placeholder="Hugo" />
+        </UFormField>
+        <UFormField label="Role">
+          <USelect
+            v-model="invitationTest.role"
+            :items="[
+              { label: 'Member', value: TeamRole.MEMBER },
+              { label: 'Admin', value: TeamRole.ADMIN },
+              { label: 'Owner', value: TeamRole.OWNER },
+            ]"
+            value-attribute="value"
+            option-attribute="label"
+          />
+        </UFormField>
       </div>
-    </PageSection>
-  </div>
+      <UButton
+        label="Send invitation email"
+        size="sm"
+        variant="outline"
+        icon="lucide:mail"
+        :loading="invitationLoading"
+        class="size-fit"
+        @click="testInvitationMail"
+      />
+    </SettingsCard>
+
+    <SettingsCard title="Test OTP email" description="Send a test OTP verification email">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <UFormField label="Email">
+          <UInput v-model="otpTest.email" class="w-full" placeholder="recipient@example.com" />
+        </UFormField>
+        <UFormField label="OTP Code">
+          <UInput v-model="otpTest.otp" class="w-full" placeholder="123456" maxlength="6" />
+        </UFormField>
+      </div>
+      <UButton
+        label="Send OTP email"
+        size="sm"
+        variant="outline"
+        icon="lucide:mail"
+        :loading="otpLoading"
+        class="size-fit"
+        @click="testOtpMail"
+      />
+    </SettingsCard>
+  </PageSection>
 </template>

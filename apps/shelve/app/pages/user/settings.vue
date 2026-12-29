@@ -28,48 +28,35 @@ function setPrefersReducedMotion() {
 }
 
 const themes = [
-  {
-    id: 'light',
-    name: 'Shining Star',
-    description: 'Shining Star theme is the theme for all people who like keeping it bright.',
-    class: 'light'
-  },
-  {
-    id: 'dark',
-    name: 'Sideral Night',
-    description: 'Sideral Night theme is the theme for all people who like keeping it dark.',
-    class: 'dark'
-  }
+  { value: 'light', label: 'Light', icon: 'lucide:sun' },
+  { value: 'dark', label: 'Dark', icon: 'lucide:moon' },
+  { value: 'system', label: 'System', icon: 'lucide:monitor' },
 ]
 
 const settingsOptions = ref([
   {
     id: 'autoUppercase',
     title: 'Auto uppercase',
-    description: 'Automatically uppercase the keys of the variables',
+    description: 'Write variable names in uppercase as you add them.',
     modelValue: autoUppercase,
-    stagger: 1
   },
   {
     id: 'syncWithGitHub',
     title: 'Sync with GitHub',
-    description: 'Automatically sync environment variables with GitHub secrets by default',
+    description: 'Send new variables to your GitHub secrets by default.',
     modelValue: syncWithGitHub,
-    stagger: 2
   },
   {
     id: 'collapseGroups',
     title: 'Collapse groups by default',
-    description: 'Variable groups are collapsed when you open a project.',
+    description: 'Keep variable groups closed when you open a project.',
     modelValue: collapseGroups,
-    stagger: 3
   },
   {
     id: 'reduceMotion',
-    title: 'Reduce Motion',
-    description: 'Remove all transitions and animations from the site.',
+    title: 'Reduce motion',
+    description: 'Remove transitions and animations.',
     modelValue: reduceMotion,
-    stagger: 4
   }
 ])
 
@@ -82,52 +69,34 @@ useSeoMeta({
 })
 
 definePageMeta({
-  title: 'User Settings',
+  title: 'Settings',
 })
 </script>
 
 <template>
-  <PageSection
-    v-for="option in settingsOptions"
-    :key="option.id"
-    :title="option.title"
-    :description="option.description"
-    :stagger="option.stagger"
-    class="border-b border-default pb-6"
-  >
-    <USwitch v-model="option.modelValue" />
-  </PageSection>
+  <PageSection title="Account" description="These settings apply to this browser only.">
+    <template #tabs>
+      <NavigationTabs where="user" />
+    </template>
 
-  <PageSection
-    title="Theme"
-    description="Choose a theme for the app"
-  >
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div
-        v-for="theme in themes"
-        :key="theme.id"
-        :class="[
-          theme.class,
-          'flex cursor-pointer flex-col gap-2 rounded-lg border border-default bg-default p-4 shadow-md hover:bg-muted'
-        ]"
-        @click="$colorMode.preference = theme.id"
-      >
-        <h3 class="text-lg font-semibold text-highlighted">
-          {{ theme.name }}
-        </h3>
-        <p class="text-sm text-muted">
-          {{ theme.description }}
-        </p>
-        <div class="mt-2 flex flex-col gap-1">
-          <div class="flex gap-2">
-            <div class="h-3 w-1/2 rounded-full bg-elevated" />
-            <div class="h-3 w-1/4 rounded-full bg-elevated" />
-          </div>
-          <div class="flex gap-2">
-            <div class="h-3 w-1/4 rounded-full bg-elevated" />
-            <div class="h-3 w-1/2 rounded-full bg-elevated" />
-          </div>
+    <div class="panel divide-y divide-default">
+      <div v-for="option in settingsOptions" :key="option.id" class="flex items-center justify-between gap-6 px-(--app-gutter) py-4">
+        <label :for="option.id" class="min-w-0">
+          <span class="block text-sm font-medium text-highlighted">{{ option.title }}</span>
+          <span class="block text-sm text-pretty text-muted">{{ option.description }}</span>
+        </label>
+        <USwitch :id="option.id" v-model="option.modelValue" />
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-(--app-gutter) py-4">
+        <div>
+          <p class="text-sm font-medium text-highlighted">
+            Theme
+          </p>
+          <p class="text-sm text-muted">
+            How Shelve looks to you.
+          </p>
         </div>
+        <UTabs v-model="$colorMode.preference" :items="themes" :content="false" size="sm" />
       </div>
     </div>
   </PageSection>

@@ -29,7 +29,7 @@ watch(() => props.entry?.id, () => {
     <template #body>
       <div v-if="entry" class="flex flex-col gap-5 p-4">
         <section>
-          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          <h3 class="mb-2 text-sm text-muted">
             What happened
           </h3>
           <p class="text-sm">
@@ -41,7 +41,7 @@ watch(() => props.entry?.id, () => {
         </section>
 
         <section>
-          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          <h3 class="mb-2 text-sm text-muted">
             Who
           </h3>
           <div class="flex items-center gap-2">
@@ -73,7 +73,7 @@ watch(() => props.entry?.id, () => {
         </section>
 
         <section v-if="entry.resource">
-          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          <h3 class="mb-2 text-sm text-muted">
             Where
           </h3>
           <NuxtLink
@@ -89,7 +89,7 @@ watch(() => props.entry?.id, () => {
         </section>
 
         <section>
-          <h3 class="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          <h3 class="mb-2 text-sm text-muted">
             Context
           </h3>
           <dl class="space-y-2 text-sm">
@@ -124,7 +124,7 @@ watch(() => props.entry?.id, () => {
         <section v-if="hasMetadata">
           <button
             type="button"
-            class="flex w-full items-center justify-between text-xs font-medium uppercase tracking-wide text-muted"
+            class="flex w-full items-center justify-between text-sm text-muted"
             @click="showRawMetadata = !showRawMetadata"
           >
             Raw metadata

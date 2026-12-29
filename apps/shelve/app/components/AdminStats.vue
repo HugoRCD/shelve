@@ -9,17 +9,15 @@ const filteredStats = computed(() => {
 </script>
 
 <template>
-  <div class="grid sm:grid-cols-5 grid-cols-3 gap-4">
-    <template v-if="!isLoading">
-      <UCard v-for="(item, key) in filteredStats" :key variant="subtle">
-        <div class="flex flex-col gap-1 items-center">
-          <span class="text-lg font-semibold text-highlighted">{{ item.value }}</span>
-          <span class="text-sm text-muted">{{ capitalize(item.label) }}</span>
-        </div>
-      </UCard>
-    </template>
-    <template v-else>
-      <USkeleton v-for="i in 10" :key="i" class="h-22 rounded-lg" />
-    </template>
-  </div>
+  <dl v-if="!isLoading" class="panel grid grid-cols-2 gap-x-6 gap-y-4 px-(--app-gutter) py-5 sm:grid-cols-3 lg:grid-cols-6">
+    <div v-for="{ label, value } in filteredStats" :key="label" class="flex flex-col-reverse">
+      <dt class="text-xs text-muted">
+        {{ capitalize(label) }}
+      </dt>
+      <dd class="text-lg/7 font-medium tracking-tight text-highlighted tabular-nums">
+        {{ value }}
+      </dd>
+    </div>
+  </dl>
+  <USkeleton v-else class="panel h-22 rounded-none" />
 </template>

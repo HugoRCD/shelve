@@ -3,6 +3,7 @@ import { MotionGlobalConfig } from 'motion-v'
 import { Toaster } from 'vue-sonner'
 import 'vue-sonner/style.css'
 
+const colorMode = useColorMode()
 const reduceMotion = useCookie<boolean>('reduceMotion', {
   watch: true,
 })
@@ -29,7 +30,7 @@ watch(reduceMotion, (value) => {
               <RippleLoader />
             </template>
           </Suspense>
-          <Toaster close-button position="top-center" />
+          <Toaster close-button position="top-center" :theme="colorMode.value === 'light' ? 'light' : 'dark'" />
         </UApp>
       </MotionConfig>
     </Body>

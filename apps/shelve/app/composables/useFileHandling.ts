@@ -42,8 +42,8 @@ export function useFileHandling(updateVariables: (vars: Array<{ index: number, k
 
   const border = computed(() =>
     isOverDropZone.value
-      ? 'border border-primary border-dashed'
-      : 'border border-default'
+      ? 'outline-2 -outline-offset-2 outline-dashed outline-inverted'
+      : ''
   )
 
   onMounted(() => {

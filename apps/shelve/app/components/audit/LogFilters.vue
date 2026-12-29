@@ -32,7 +32,7 @@ const projectItems = computed(() => [
 </script>
 
 <template>
-  <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+  <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
     <USelect
       v-model="filters.action"
       :items="actionItems"

@@ -3,10 +3,182 @@
 
 @theme {
   --font-sans: 'Geist', sans-serif;
-  --font-mono: 'Jetbrains Mono', monospace;
+  --font-mono: 'Geist Mono', monospace;
   --font-serif: 'Newsreader', serif;
+
+  /* Two sizes and two weights carry the whole app. Geist is variable, and its 400 looks thin on black. */
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+  --font-weight-normal: 440;
+  --font-weight-medium: 530;
+  --font-weight-semibold: 530;
+}
+
+/*
+ * Surfaces go from the page (`--app-canvas`) to cards (`--ui-bg`), then hovered or filled areas
+ * (`--ui-bg-muted`, `--ui-bg-elevated`, `--ui-bg-accented`). Component styles are in `app.config.ts`.
+ */
+/* Set on the page's frame. Panels use it to reach the rails, and are plain blocks anywhere else. */
+.app-frame {
+  --app-gutter: 1rem;
+
+  @media (width >= 40rem) {
+    --app-gutter: 1.5rem;
+  }
+}
+
+:root {
+  --app-canvas: #f7f7f7;
+  --app-hatch: rgb(0 0 0 / 0.09);
+  --app-lit-fill: linear-gradient(to bottom, #ffffff, #f3f3f3);
+  --app-lit-edge: linear-gradient(to bottom right, #7a7a7a 2%, #cfcfcf 34%, #e2e2e2);
+  --app-light: rgb(0 0 0 / 0.045);
+  --app-field: #ffffff;
+  --app-shadow-control: 0 1px 2px rgb(0 0 0 / 0.06);
+  --app-shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 12px -6px rgb(0 0 0 / 0.06);
+  --app-shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.04), 0 16px 40px -8px rgb(0 0 0 / 0.16);
+
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #f7f7f7;
+  --ui-bg-elevated: #f1f1f1;
+  --ui-bg-accented: #e5e5e5;
+  --ui-border: #e8e8e8;
+  --ui-border-muted: #efefef;
+  --ui-border-accented: #d9d9d9;
+  --ui-text-dimmed: #858585;
+  --ui-text-muted: #666666;
+  --ui-warning: var(--ui-color-warning-700);
+  --ui-error: var(--ui-color-error-600);
+  --ui-success: var(--ui-color-success-600);
 }
 
 .dark {
-  --ui-bg: #050505;
+  --app-canvas: #050505;
+  --app-hatch: rgb(255 255 255 / 0.1);
+  --app-lit-fill: linear-gradient(to bottom, #262626, #171717);
+  --app-lit-edge: linear-gradient(to bottom right, #b5b5b5 2%, #3d3d3d 34%, #262626);
+  --app-light: rgb(255 255 255 / 0.08);
+  --app-field: #050505;
+  --app-shadow-control: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.4);
+  --app-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.025), 0 1px 2px rgb(0 0 0 / 0.3);
+  --app-shadow-overlay: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 16px 40px -8px rgb(0 0 0 / 0.7);
+
+  --ui-bg: #0a0a0a;
+  --ui-bg-muted: #101010;
+  --ui-bg-elevated: #1a1a1a;
+  --ui-bg-accented: #272727;
+  --ui-border: #212121;
+  --ui-border-muted: #1c1c1c;
+  --ui-border-accented: #303030;
+  --ui-text: #dedede;
+  --ui-text-highlighted: #f5f5f5;
+  --ui-text-toned: #c4c4c4;
+  --ui-text-muted: #a0a0a0;
+  --ui-text-dimmed: #7a7a7a;
+  --ui-warning: var(--ui-color-warning-400);
+  --ui-error: var(--ui-color-error-400);
+  --ui-success: var(--ui-color-success-400);
+}
+
+body {
+  background-color: var(--app-canvas);
+  font-weight: var(--font-weight-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * Shelve's own marks. Each one has a single job:
+ * - `panel` attaches a block to the frame's rails, and shares its lines with the blocks around it.
+ * - `hatch` is a place with nothing in it: a free slot, a missing value.
+ * - `lit` catches the light on its top left edge: things that float or start something.
+ */
+@utility panel {
+  margin-inline: calc(var(--app-gutter, 0px) * -1);
+  margin-top: -1px;
+  border-block: 1px solid var(--ui-border);
+}
+
+@utility hatch {
+  background-image: repeating-linear-gradient(-45deg, var(--app-hatch) 0 1px, transparent 1px 6px);
+}
+
+/* The hatching fades out behind the text that explains why the place is empty. */
+@utility hatch-empty {
+  background-image:
+    radial-gradient(closest-side, var(--ui-bg) 55%, transparent),
+    repeating-linear-gradient(-45deg, var(--app-hatch) 0 1px, transparent 1px 6px);
+}
+
+@utility lit {
+  border: 1px solid transparent;
+  background: var(--app-lit-fill) padding-box, var(--app-lit-edge) border-box;
+}
+
+/* A slot of a grid: neighbors share their lines, the pointer lights it, and its corners flicker on hover. */
+@utility slot {
+  position: relative;
+  background: radial-gradient(260px circle at var(--x, -300px) var(--y, -300px), var(--app-light), transparent) var(--ui-bg);
+  box-shadow: 0 0 0 1px var(--ui-border);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(var(--ui-bg-inverted) 0 0) 0 0,
+      linear-gradient(var(--ui-bg-inverted) 0 0) 100% 0,
+      linear-gradient(var(--ui-bg-inverted) 0 0) 0 100%,
+      linear-gradient(var(--ui-bg-inverted) 0 0) 100% 100%;
+    background-size: 3px 3px;
+    background-repeat: no-repeat;
+  }
+
+  &:is(a, button):is(:hover, :focus-visible)::after {
+    opacity: 1;
+    animation: flicker 0.2s steps(1);
+  }
+}
+
+/* The light goes out when the pointer leaves the grid. */
+:not(:hover) > .slot {
+  --x: -300px !important;
+}
+
+@keyframes flicker {
+  0%, 40%, 80% { opacity: 0; }
+  20%, 60%, 100% { opacity: 1; }
+}
+
+/* Vue Sonner draws its own surface, and hangs its close button outside the toast's corner. */
+html [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--ui-bg);
+  --normal-bg-hover: var(--ui-bg-elevated);
+  --normal-border: var(--ui-border-accented);
+  --normal-border-hover: var(--ui-border-accented);
+  --normal-text: var(--ui-text-highlighted);
+  --border-radius: 8px;
+  font-family: var(--font-sans);
+}
+
+html [data-sonner-toast][data-styled="true"] {
+  padding: 12px 40px 12px 14px;
+  box-shadow: var(--app-shadow-overlay);
+
+  [data-close-button] {
+    top: 50%;
+    right: 10px;
+    left: auto;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text-muted);
+    transform: translateY(-50%);
+
+    &:hover {
+      background: var(--ui-bg-elevated);
+      color: var(--ui-text-highlighted);
+    }
+  }
 }

@@ -83,30 +83,23 @@ export function actionVariablesItem() {
   const route = useRoute()
   const projectId = route.params.projectId as string
   const variables = useVariables(projectId)
-  const copyItem = teamEnv.value.map((env) => ({
-    label: `For ${capitalize(env.name)}`,
-    icon: 'lucide:clipboard',
-    onSelect: () => copyEnv(variables.value, env.id)
-  }))
-  const downloadItem = teamEnv.value.map((env) => ({
-    label: `For ${capitalize(env.name)}`,
-    icon: 'lucide:download',
-    onSelect: () => downloadEnv(variables.value, env)
-  }))
-  return [
-    [
-      {
-        label: 'Copy .env',
-        disabled: true
-      }
-    ],
-    copyItem,
-    [
-      {
-        label: 'Download .env',
-        disabled: true
-      }
-    ],
-    downloadItem
-  ]
+  // The environments can load after the page.
+  return computed(() => [
+    {
+      label: 'Copy .env',
+      icon: 'lucide:clipboard',
+      children: teamEnv.value.map((env) => ({
+        label: `For ${capitalize(env.name)}`,
+        onSelect: () => copyEnv(variables.value, env.id)
+      }))
+    },
+    {
+      label: 'Download .env',
+      icon: 'lucide:download',
+      children: teamEnv.value.map((env) => ({
+        label: `For ${capitalize(env.name)}`,
+        onSelect: () => downloadEnv(variables.value, env)
+      }))
+    },
+  ])
 }

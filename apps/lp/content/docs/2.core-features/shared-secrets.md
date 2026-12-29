@@ -25,7 +25,7 @@ The roles are the same as for variables. Any member can add a secret, admins can
 
 ## Keep a secret for yourself
 
-Add it in **My secrets**. After your next `shelve login`, `shelve run` passes it to your commands in every project of every team you're in. Teammates and admins can't see it.
+Open the account menu, and add it in **My secrets**. After your next `shelve login`, `shelve run` passes it to your commands in every project of every team you're in. Teammates and admins can't see it.
 
 Personal secrets never apply in these places:
 

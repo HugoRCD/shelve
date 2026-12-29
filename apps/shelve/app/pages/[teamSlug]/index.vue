@@ -2,11 +2,14 @@
 const route = useRoute()
 const teamSlug = computed(() => route.params.teamSlug as string)
 const projects = useProjects(teamSlug.value)
+const team = useTeam()
 
 const { loading, fetchProjects } = useProjectsService()
 
 if (!projects.value)
   await fetchProjects()
+
+const light = usePointerLight()
 
 useSeoMeta({
   title: 'Projects'
@@ -14,40 +17,33 @@ useSeoMeta({
 </script>
 
 <template>
-  <PageSection
-    title="Projects"
-    description="All your projects in one place"
-  >
-    <div v-if="!loading">
-      <div v-if="projects.length === 0" class="flex h-64 flex-col items-center justify-center gap-4">
-        <UIcon name="heroicons:folder-open" class="size-10 text-muted" />
-        <h2 class="text-lg font-semibold">
-          No projects found
-        </h2>
-        <p class="text-sm text-muted">
-          You don't have any projects yet. Create one now!
-        </p>
-        <CustomButton
-          size="sm"
-          :to="`/${teamSlug}/projects/create`"
-          label="Create project"
-        />
-      </div>
-      <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <ProjectItem v-for="project in projects" :key="project.id" :project class="-ml-[1px]" />
-      </div>
-    </div>
-    <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <USkeleton v-for="i in 4" :key="i" class="h-32" />
-    </div>
-
+  <PageSection title="Projects" :description="`Everything ${team?.name ?? 'your team'} keeps on the shelf.`">
     <template #actions>
-      <CustomButton
+      <UButton
         size="sm"
+        variant="subtle"
+        color="neutral"
+        icon="lucide:plus"
         :to="`/${teamSlug}/projects/create`"
         label="Create project"
       />
     </template>
+
+    <div v-if="loading" class="panel grid sm:grid-cols-2 lg:grid-cols-3">
+      <USkeleton v-for="i in 3" :key="i" class="h-32 rounded-none" />
+    </div>
+    <div v-else-if="projects?.length" class="panel grid gap-px overflow-hidden sm:grid-cols-2 lg:grid-cols-3" @pointermove="light">
+      <ProjectItem v-for="project in projects" :key="project.id" :project />
+    </div>
+    <UEmpty
+      v-else
+      icon="lucide:layout-grid"
+      title="No projects yet"
+      description="A project holds the variables of one app."
+      class="panel hatch-empty rounded-none py-20"
+      variant="naked"
+    />
+
+    <CliInstall />
   </PageSection>
 </template>
-

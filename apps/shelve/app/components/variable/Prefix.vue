@@ -20,24 +20,24 @@ function addPrefixToInputId(prefix: string) {
 </script>
 
 <template>
-  <UPopover v-model:open="open" arrow>
+  <UPopover v-model:open="open">
     <div>
-      <UTooltip :content="{ side: 'top' }" text="Add common prefix to your variable">
-        <UButton variant="soft" icon="lucide:list-start" />
+      <UTooltip :content="{ side: 'top' }" text="Add a prefix">
+        <UButton variant="ghost" icon="lucide:list-start" aria-label="Add a prefix" />
       </UTooltip>
     </div>
     <template #content>
       <div class="p-4 flex w-full flex-col gap-3">
-        <h3 class="text-sm font-semibold">
-          Add Prefix to your variable
+        <h3 class="text-sm font-medium text-highlighted">
+          Add a prefix
         </h3>
         <div class="flex flex-wrap gap-2">
           <UButton
             v-for="prefix in prefixList"
             :key="prefix"
             size="xs"
-            variant="soft"
-            icon="heroicons:plus"
+            variant="outline"
+            icon="lucide:plus"
             :label="prefix"
             @click="addPrefixToInputId(prefix)"
           />

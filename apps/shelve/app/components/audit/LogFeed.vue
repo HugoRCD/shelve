@@ -13,14 +13,14 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="rounded-lg border border-default overflow-hidden">
+  <div class="panel">
     <div v-if="loading && !logs.length" class="flex items-center justify-center py-16">
       <UIcon name="lucide:loader-circle" class="size-6 animate-spin text-muted" />
     </div>
 
     <div v-else-if="!logs.length" class="flex flex-col items-center justify-center gap-2 py-16 text-center">
       <UIcon name="lucide:scroll-text" class="size-8 text-muted" />
-      <p class="text-sm font-medium">
+      <p class="text-sm font-medium text-highlighted">
         No audit logs yet
       </p>
       <p class="text-xs text-muted">

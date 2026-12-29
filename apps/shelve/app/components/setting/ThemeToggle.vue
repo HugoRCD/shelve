@@ -51,8 +51,8 @@ const startViewTransition = (theme) => {
       aria-label="Theme"
       @click="startViewTransition($colorMode.value === 'light' ? 'dark' : 'light')"
     >
-      <UIcon v-if="$colorMode.value === 'light'" name="heroicons:moon-20-solid" :class="size" />
-      <UIcon v-else name="heroicons:sun-20-solid" :class="size" />
+      <UIcon v-if="$colorMode.value === 'light'" name="lucide:moon" :class="size" />
+      <UIcon v-else name="lucide:sun" :class="size" />
     </UButton>
     <template #fallback>
       <div :class="size" />

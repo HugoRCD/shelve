@@ -9,12 +9,12 @@ const { data: ownSecrets } = useFetch<PersonalSecret[]>('/api/user/secrets', { d
 
 const sources = computed(() => [
   {
-    label: 'From the team',
+    label: 'Also from the team',
     to: `/${props.teamSlug}/team/secrets`,
     keys: teamSecrets.value.filter(({ projectIds }) => projectIds.includes(props.projectId)).map(({ key }) => key),
   },
   {
-    label: 'Only for you',
+    label: 'Replaced for you',
     to: '/user/secrets',
     // The others would be noise here: they reach every project.
     keys: ownSecrets.value.filter(({ key }) => props.variables.some(variable => variable.key === key)).map(({ key }) => key),
@@ -23,7 +23,7 @@ const sources = computed(() => [
 </script>
 
 <template>
-  <dl v-if="sources.length" class="space-y-1 text-sm">
+  <dl v-if="sources.length" class="space-y-1 py-5 text-sm">
     <div v-for="{ label, to, keys } in sources" :key="to" class="flex items-baseline gap-3">
       <dt class="shrink-0 text-muted">
         <ULink :to class="underline-offset-4 hover:underline">

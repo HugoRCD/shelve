@@ -75,7 +75,7 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
 <template>
   <div>
     <UTooltip v-if="project.repository" text="Send selected variables to Github">
-      <UButton icon="simple-icons:github" variant="ghost" @click="openGithubModal" />
+      <UButton size="sm" icon="simple-icons:github" variant="ghost" label="Sync" @click="openGithubModal" />
     </UTooltip>
     <UModal
       v-model:open="open"
@@ -85,9 +85,9 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
     >
       <template #header>
         <div class="flex items-center gap-3">
-          <UIcon name="simple-icons:github" class="size-8" />
+          <UIcon name="simple-icons:github" class="size-5" />
           <div>
-            <h3 class="text-lg font-semibold text-highlighted">
+            <h3 class="font-medium text-highlighted">
               Sync with GitHub
             </h3>
             <p class="text-sm text-muted">
@@ -100,7 +100,7 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
       <template #body>
         <UForm v-if="status !== 'pending'" :state @submit="onSubmit">
           <div v-if="apps && apps.length" class="space-y-4">
-            <div class="bg-muted p-4 rounded-lg">
+            <div class="rounded-lg bg-muted p-4 ring ring-default">
               <UFormField name="repository" label="Target Repository">
                 <template #help>
                   <div class="text-xs">
@@ -125,7 +125,7 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
               </UFormField>
             </div>
 
-            <div class="bg-muted p-4 rounded-lg">
+            <div class="rounded-lg bg-muted p-4 ring ring-default">
               <UFormField
                 name="environment"
                 label="Target Environment"
@@ -144,7 +144,7 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
               </UFormField>
             </div>
 
-            <div class="bg-muted p-4 rounded-lg space-y-2">
+            <div class="rounded-lg bg-muted p-4 ring ring-default space-y-2">
               <div>
                 <h4 class="text-sm font-medium text-highlighted">
                   Summary
@@ -175,7 +175,7 @@ async function onSubmit(event: FormSubmitEvent<SyncVariablesSchema>) {
                   class="size-8 text-muted"
                 />
                 <div>
-                  <h3 class="text-lg font-semibold mb-1">
+                  <h3 class="text-sm font-medium mb-1">
                     No GitHub Apps Found
                   </h3>
                   <p class="text-sm text-muted mb-4">

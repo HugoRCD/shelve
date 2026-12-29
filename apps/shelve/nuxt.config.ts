@@ -36,11 +36,16 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/index.css'],
 
-  icon: {
-    customCollections: [
-      { prefix: 'custom', dir: './app/assets/icons' },
-      { prefix: 'nucleo', dir: './app/assets/icons/nucleo' },
+  fonts: {
+    // The variable files. By default only 400 to 700 are served, as fixed weights.
+    families: [
+      { name: 'Geist', weights: ['100 900'] },
+      { name: 'Geist Mono', weights: ['100 900'] },
     ],
+  },
+
+  icon: {
+    customCollections: [{ prefix: 'custom', dir: './app/assets/icons' }],
   },
 
   runtimeConfig: {

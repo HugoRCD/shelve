@@ -20,20 +20,16 @@ const columns = [
     header: 'Name',
   },
   {
-    accessorKey: 'isProduction',
-    header: 'Production',
-  },
-  {
     accessorKey: 'createdAt',
-    header: 'Created At',
+    header: 'Created',
   },
   {
     accessorKey: 'updatedAt',
-    header: 'Updated At',
+    header: 'Updated',
   },
   {
     accessorKey: 'actions',
-    header: 'Actions',
+    header: '',
   }
 ]
 
@@ -46,12 +42,11 @@ const {
 const envService = useEnvironmentsService()
 
 async function create() {
-  await new Promise(resolve => setTimeout(resolve, 2000))
-
   await envService.createEnvironment(newEnv.value, newIsProduction.value)
   await fetchEnvironments()
   newEnv.value = ''
   newIsProduction.value = false
+  open.value = false
 }
 
 async function updateEnv(env: Environment) {
@@ -110,78 +105,63 @@ useSeoMeta({
 <template>
   <PageSection
     title="Environments"
-    description="Create, update, and delete environments"
+    description="Every project in this team uses these."
   >
-    <UTable
-      :data="environments"
-      :columns
-      :loading
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
-    >
+    <template v-if="canUpdate" #actions>
+      <UPopover v-model:open="open" :content="{ align: 'end' }">
+        <UButton variant="subtle" color="neutral" label="Create environment" icon="lucide:plus" size="sm" />
+        <template #content>
+          <form class="flex w-80 flex-col gap-4 p-4" @submit.prevent="createEnvironment">
+            <UFormField label="Name">
+              <UInput v-model="newEnv" placeholder="staging" required autofocus class="w-full" />
+            </UFormField>
+            <UCheckbox v-model="newIsProduction" label="This is production" :description="productionHint" />
+            <UButton label="Create" size="sm" type="submit" class="self-end" />
+          </form>
+        </template>
+      </UPopover>
+    </template>
+
+    <UTable :data="environments" :columns :loading>
       <template #name-cell="{ row }">
-        {{ capitalize(row.original.name) }}
-      </template>
-      <template #isProduction-cell="{ row }">
-        <span :class="{ 'text-muted': !row.original.isProduction }">{{ row.original.isProduction ? 'Yes' : 'No' }}</span>
+        <span class="flex items-center gap-2">
+          {{ capitalize(row.original.name) }}
+          <UTooltip v-if="row.original.isProduction" text="Marked as production">
+            <UIcon name="lucide:shield-check" class="size-3.5 text-muted" aria-label="Marked as production" />
+          </UTooltip>
+        </span>
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created At" />
+        <DatePopover :date="row.original.createdAt" label="Created" />
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Updated At" />
+        <DatePopover :date="row.original.updatedAt" label="Updated" />
       </template>
       <template #actions-cell="{ row }">
-        <div class="flex gap-2">
-          <UPopover v-if="canUpdate" arrow @update:open="value => { if (value) draft = { ...row.original } }">
-            <UButton variant="soft" icon="heroicons:pencil" />
-            <template #content>
-              <UCard v-if="draft">
-                <form class="flex flex-col gap-4" @submit.prevent="updateEnvironment(draft)">
-                  <UFormField label="Environment name">
-                    <div class="flex items-center gap-2">
-                      <UInput v-model="draft.name" placeholder="New environment name" required />
-                      <UButton label="Update" :loading="updateLoading" size="sm" type="submit" />
-                    </div>
-                  </UFormField>
-                  <UCheckbox v-model="draft.isProduction" label="This is production" :description="productionHint" />
-                </form>
-              </UCard>
+        <div class="flex justify-end gap-1">
+          <UPopover v-if="canUpdate" :content="{ align: 'end' }" @update:open="value => { if (value) draft = { ...row.original } }">
+            <UButton variant="ghost" size="sm" icon="lucide:pencil" :aria-label="`Edit ${row.original.name}`" />
+            <template #content="{ close }">
+              <form v-if="draft" class="flex w-80 flex-col gap-4 p-4" @submit.prevent="updateEnvironment(draft); close()">
+                <UFormField label="Name">
+                  <UInput v-model="draft.name" required class="w-full" />
+                </UFormField>
+                <UCheckbox v-model="draft.isProduction" label="This is production" :description="productionHint" />
+                <UButton label="Save" :loading="updateLoading" size="sm" type="submit" class="self-end" />
+              </form>
             </template>
           </UPopover>
           <UButton
             v-if="canDelete"
-            color="error"
-            variant="soft"
-            icon="heroicons:trash"
+            variant="ghost"
+            size="sm"
+            icon="lucide:trash-2"
+            class="text-muted hover:text-error"
+            :aria-label="`Delete ${row.original.name}`"
             @click="openDeleteModal(row.original)"
           />
         </div>
       </template>
     </UTable>
-
-    <template #actions>
-      <form v-if="canUpdate" class="flex items-center gap-2" @submit.prevent="createEnvironment">
-        <UPopover v-if="canUpdate" v-model:open="open" arrow>
-          <CustomButton label="Create environment" size="sm" />
-          <template #content>
-            <UCard>
-              <form class="flex flex-col gap-4" @submit.prevent="createEnvironment">
-                <div class="flex items-center gap-2">
-                  <UInput v-model="newEnv" placeholder="New environment name" required />
-                  <UButton label="Create" loading-auto size="sm" type="submit" />
-                </div>
-                <UCheckbox v-model="newIsProduction" label="This is production" :description="productionHint" />
-              </form>
-            </UCard>
-          </template>
-        </UPopover>
-      </form>
-    </template>
   </PageSection>
 </template>

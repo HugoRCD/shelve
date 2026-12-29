@@ -44,7 +44,7 @@ defineSlots<{ default?: any }>()
     <UTooltip :content="{ side: 'top' }" text="Select Repository">
       <div @click="openModal">
         <slot>
-          <UButton variant="soft" icon="simple-icons:github" :loading />
+          <UButton variant="outline" icon="simple-icons:github" aria-label="Pick a repository" :loading />
         </slot>
       </div>
     </UTooltip>
@@ -76,7 +76,7 @@ defineSlots<{ default?: any }>()
             <UButton label="Sign in with GitHub" icon="simple-icons:github" size="sm" @click="signInWithGithub" />
           </div>
           <div v-else-if="searchTerm && !formattedRepos.length" class="flex flex-col items-center justify-center gap-2 py-4">
-            <UIcon name="i-heroicons-magnifying-glass-slash" class="size-8 text-muted" />
+            <UIcon name="lucide:search-x" class="size-8 text-muted" />
             <p class="text-muted text-center">
               No repositories found for "{{ searchTerm }}"
             </p>

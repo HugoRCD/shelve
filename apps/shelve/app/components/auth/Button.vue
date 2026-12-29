@@ -34,8 +34,8 @@ function open() {
     :disabled="loading"
     external
     :icon
+    size="lg"
     block
-    class="rounded-none"
     :label
     @click="open"
   />

@@ -28,7 +28,11 @@ const openGroups = ref<Record<number, boolean>>({})
 
 const environments = useEnvironments()
 
-const items = ref(environments.value?.map((env) => ({ label: capitalize(env.name), value: env.id })) || [])
+const creating = ref(false)
+const isFiltered = computed(() => !!searchTerm.value || !!selectedEnvironment.value.length)
+
+// The environments can load after the page.
+const items = computed(() => environments.value?.map((env) => ({ label: capitalize(env.name), value: env.id })) || [])
 
 const filteredVariables = computed(() => {
   let filtered = variables.value || []
@@ -95,6 +99,12 @@ const groupedVariables = computed<GroupedVariables[]>(() => {
   return result
 })
 
+// How many variables have a value in each environment.
+const coverage = computed(() => (environments.value ?? []).map(env => ({
+  env,
+  set: (variables.value ?? []).filter(({ values }) => values.some(({ environmentId, value }) => environmentId === env.id && value)).length,
+})))
+
 const allCollapsed = computed(() => {
   const groupIds = groups.value.map(g => g.id)
   return groupIds.length > 0 && groupIds.every(id => !isGroupOpen(id))
@@ -115,6 +125,31 @@ function toggleAllGroups() {
     openGroups.value[group.id] = newState
   }
 }
+
+const managingGroups = ref(false)
+const exportItems = actionVariablesItem()
+const menuItems = computed(() => [
+  [
+    {
+      label: order.value === 'desc' ? 'Show oldest first' : 'Show newest first',
+      icon: 'lucide:arrow-up-down',
+      onSelect: () => {
+        order.value = order.value === 'desc' ? 'asc' : 'desc'
+      },
+    },
+    ...(groups.value.length
+      ? [{ label: allCollapsed.value ? 'Expand all groups' : 'Collapse all groups', icon: allCollapsed.value ? 'lucide:chevrons-up-down' : 'lucide:chevrons-down-up', onSelect: toggleAllGroups }]
+      : []),
+    {
+      label: 'Manage groups',
+      icon: 'lucide:folder',
+      onSelect: () => {
+        managingGroups.value = true
+      },
+    },
+  ],
+  exportItems.value,
+])
 
 const toggleVariable = (variable: Variable, event?: MouseEvent) => {
   const filteredIndex = filteredVariables.value.findIndex(v => v.id === variable.id)
@@ -144,104 +179,118 @@ const isVariableSelected = (variable: Variable) => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
-    <VariableCreate v-if="environments && environments.length" :environments />
-    <VariableInherited class="mt-2" :team-slug="(route.params.teamSlug as string)" :project-id="Number(projectId)" :variables="variables ?? []" />
-    <div class="flex flex-col gap-2 sm:flex-row justify-between sm:items-center my-2">
-      <div class="flex items-center gap-2">
-        <UInput
-          v-model="searchTerm"
-          placeholder="Search variables..."
-          icon="lucide:search"
-          class="w-full"
+  <div class="flex flex-col">
+    <div class="flex flex-wrap items-center gap-2 py-4">
+      <UInput
+        v-model="searchTerm"
+        size="sm"
+        placeholder="Search variables"
+        aria-label="Search variables"
+        icon="lucide:search"
+        class="w-full sm:w-56"
+      />
+      <USelectMenu
+        v-model="selectedEnvironment"
+        multiple
+        size="sm"
+        :items
+        class="w-40 max-sm:flex-1"
+        placeholder="All environments"
+        aria-label="Filter by environment"
+      />
+      <div class="ml-auto flex items-center gap-2">
+        <UDropdownMenu :items="menuItems" :content="{ align: 'end' }">
+          <UButton variant="ghost" size="sm" icon="lucide:ellipsis" aria-label="Sort, group and export" />
+        </UDropdownMenu>
+        <UButton
+          size="sm"
+          variant="subtle"
+          color="neutral"
+          icon="lucide:plus"
+          label="Add variables"
+          :aria-expanded="creating"
+          @click="creating = !creating"
         />
-        <template v-if="selectedVariables.length">
-          <LazyVariableSelector :variables />
-        </template>
-      </div>
-      <div class="flex gap-1">
-        <VariableGroupManager />
-        <UTooltip v-if="groups.length" :text="allCollapsed ? 'Expand all groups' : 'Collapse all groups'">
-          <UButton
-            :icon="allCollapsed ? 'lucide:chevrons-down-up' : 'lucide:chevrons-up-down'"
-            variant="soft"
-            @click="toggleAllGroups"
-          />
-        </UTooltip>
-        <UTooltip :text="order === 'asc' ? 'Oldest first' : 'Newest first'">
-          <UButton
-            icon="lucide:arrow-down"
-            variant="soft"
-            :ui="{ leadingIcon: order === 'asc' ? 'rotate-180 duration-300 transition-transform' : 'duration-300 transition-transform' }"
-            @click="order === 'asc' ? (order = 'desc') : (order = 'asc')"
-          />
-        </UTooltip>
-        <USelectMenu v-model="selectedEnvironment" multiple :items class="w-full" placeholder="Select environment" />
       </div>
     </div>
-    <div v-if="!loading" class="flex flex-col gap-6">
-      <div v-for="{ group, variables: groupVars } in groupedVariables" :key="group?.id ?? 'ungrouped'">
-        <template v-if="group">
+
+    <VariableGroupManager v-model:open="managingGroups" />
+
+    <LazyVariableSelector v-if="selectedVariables.length" :variables />
+
+    <VariableCreate v-if="creating && environments?.length" :environments @close="creating = false" />
+
+    <div v-if="loading" class="divide-y divide-default panel">
+      <div v-for="i in 5" :key="i" class="flex flex-col gap-2 px-4 py-3">
+        <USkeleton class="h-4 w-48" />
+        <USkeleton class="h-3 w-72" />
+      </div>
+    </div>
+    <template v-else>
+      <UEmpty
+        v-if="!groupedVariables.length && !creating"
+        :icon="isFiltered ? 'lucide:search-x' : 'lucide:braces'"
+        :title="isFiltered ? 'No matching variables' : 'No variables yet'"
+        :description="isFiltered ? 'Try another name or environment.' : 'Add them one by one, or import a .env file.'"
+        :actions="isFiltered ? [] : [{ label: 'Add variables', size: 'sm', color: 'neutral', onClick: () => { creating = true } }]"
+        class="panel hatch-empty rounded-none py-20"
+        variant="naked"
+      />
+      <div v-else class="panel overflow-x-auto" :style="{ '--columns': `minmax(15rem,1fr) repeat(${environments?.length ?? 0},8rem) 7.5rem 3.5rem` }">
+        <div class="min-w-fit">
+          <div class="grid grid-cols-(--columns) items-stretch border-b border-default bg-muted text-xs font-medium text-muted max-md:hidden">
+            <span class="py-2.5 pl-(--app-gutter)">Name</span>
+            <span v-for="{ env, set } in coverage" :key="env.id" class="flex min-w-0 items-center gap-1.5 border-l border-default px-3 py-2.5">
+              <UTooltip v-if="env.isProduction" text="Marked as production">
+                <UIcon name="lucide:shield-check" class="size-3.5 shrink-0 text-highlighted" />
+              </UTooltip>
+              <span class="truncate" :title="env.name">{{ capitalize(env.name) }}</span>
+              <span class="ml-auto font-normal text-dimmed tabular-nums" :title="`${set} of ${variables?.length} variables have a value`">{{ set }}</span>
+            </span>
+            <span class="border-l border-default px-3 py-2.5">Updated</span>
+          </div>
           <UCollapsible
-            :open="isGroupOpen(group.id)"
+            v-for="{ group, variables: groupVars } in groupedVariables"
+            :key="group?.id ?? 'ungrouped'"
+            :open="!group || isGroupOpen(group.id)"
             :unmount-on-hide="false"
-            @update:open="(val) => setGroupOpen(group.id, val)"
+            class="not-last:border-b not-last:border-default"
+            @update:open="value => { if (group) setGroupOpen(group.id, value) }"
           >
-            <button class="mb-2 flex w-full items-center gap-2 select-none" type="button">
+            <button v-if="group" class="flex w-full cursor-pointer items-center gap-2 bg-muted px-(--app-gutter) py-2 text-left text-sm outline-inverted/40 select-none focus-visible:outline-2 focus-visible:-outline-offset-2" type="button">
               <UIcon
                 name="lucide:chevron-right"
-                class="size-4 text-muted transition-transform duration-200"
+                class="size-4 shrink-0 text-muted transition-transform duration-200"
                 :class="{ 'rotate-90': isGroupOpen(group.id) }"
               />
-              <h3 class="text-sm font-semibold">
+              <h3 class="font-medium text-highlighted">
                 {{ group.name }}
               </h3>
-              <UBadge variant="subtle" size="sm">
-                {{ groupVars.length }}
-              </UBadge>
-              <p v-if="group.description" class="text-xs text-muted">
-                {{ group.description }}
-              </p>
+              <span class="text-muted tabular-nums">{{ groupVars.length }}</span>
+              <span v-if="group.description" class="truncate text-dimmed">{{ group.description }}</span>
             </button>
+            <!-- Without a title, these would look like they belong to the group above. -->
+            <h3 v-else-if="groupedVariables.length > 1" class="bg-muted px-(--app-gutter) py-2 text-sm text-muted">
+              Not in a group
+            </h3>
 
             <template #content>
-              <div class="flex flex-col gap-4 border-l-2 border-muted/30 pl-3 pr-1 ml-1.5 py-2">
-                <div v-for="variable in groupVars" :key="variable.id">
-                  <VariableItem
-                    :variable
-                    :environments
-                    :is-selected="isVariableSelected(variable)"
-                    @toggle-selected="(e) => toggleVariable(variable, e)"
-                  />
-                </div>
+              <div class="divide-y divide-default" :class="{ 'border-t border-default': groupedVariables.length > 1 || group }">
+                <VariableItem
+                  v-for="variable in groupVars"
+                  :key="variable.id"
+                  :variable
+                  :environments
+                  :is-selected="isVariableSelected(variable)"
+                  @toggle-selected="(e) => toggleVariable(variable, e)"
+                />
               </div>
             </template>
           </UCollapsible>
-        </template>
+        </div>
+      </div>
+    </template>
 
-        <template v-else>
-          <div class="flex flex-col gap-4">
-            <div v-for="variable in groupVars" :key="variable.id">
-              <VariableItem
-                :variable
-                :environments
-                :is-selected="isVariableSelected(variable)"
-                @toggle-selected="(e) => toggleVariable(variable, e)"
-              />
-            </div>
-          </div>
-        </template>
-      </div>
-    </div>
-    <div v-else class="flex flex-col gap-4">
-      <div v-for="variable in 5" :key="variable">
-        <UCard class="h-16">
-          <div class="space-y-2">
-            <USkeleton class="h-4 w-2/4" />
-            <USkeleton class="h-4 w-1/4" />
-          </div>
-        </UCard>
-      </div>
-    </div>
+    <VariableInherited :team-slug="(route.params.teamSlug as string)" :project-id="Number(projectId)" :variables="variables ?? []" />
   </div>
 </template>

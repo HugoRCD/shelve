@@ -10,14 +10,15 @@ const copy = () => {
 </script>
 
 <template>
-  <div class="flex select-none items-center gap-2">
-    <span class="text-sm font-mono text-muted">
+  <div class="flex min-w-0 select-none items-center gap-2">
+    <span class="truncate font-mono text-sm text-muted">
       {{ start }}…
     </span>
     <UTooltip text="Copy prefix">
       <UButton
         icon="lucide:copy"
         size="sm"
+        aria-label="Copy prefix"
         variant="ghost"
         @click="copy"
       />

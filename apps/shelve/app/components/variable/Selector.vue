@@ -70,34 +70,30 @@ const groupMenuItems = computed(() => [
 </script>
 
 <template>
-  <div class="flex gap-2">
-    <VariableGithubSync :selected-variables />
-    <UPopover mode="hover" arrow>
-      <UButton icon="lucide:clipboard-plus" variant="ghost" />
-      <template #content>
-        <UCard>
-          <div class="flex flex-col gap-2">
-            <UTooltip v-for="env in teamEnv" :key="env.id" :text="`Copy variables for ${env.name}`" :content="{ side: 'right' }">
-              <UButton :disabled="loading" :label="capitalize(env.name)" variant="soft" @click="copyEnv(selectedVariables, env.id)" />
-            </UTooltip>
-          </div>
-        </UCard>
-      </template>
-    </UPopover>
-    <UDropdownMenu v-if="groups.length" :items="groupMenuItems">
-      <UTooltip text="Assign selected to group">
-        <UButton variant="ghost" icon="lucide:folder-plus" />
-      </UTooltip>
-    </UDropdownMenu>
-    <UTooltip text="Select all visible variables">
-      <UButton variant="ghost" icon="lucide:text-select" @click="selectAllVisible" />
-    </UTooltip>
-    <UTooltip text="Clear selection">
-      <UButton variant="ghost" icon="lucide:x" @click="selectedVariables = []" />
-    </UTooltip>
-    <USeparator orientation="vertical" class="h-auto" />
-    <UTooltip text="Delete selected variables">
-      <UButton color="error" variant="ghost" icon="heroicons:trash" :loading @click="openDeleteModal" />
-    </UTooltip>
+  <div class="flex flex-wrap items-center gap-1 panel bg-muted py-2 pr-3 pl-(--app-gutter)">
+    <span class="mr-2 text-sm text-highlighted tabular-nums">{{ selectedVariables.length }} selected</span>
+    <UButton size="sm" variant="ghost" icon="lucide:text-select" label="Select all" @click="selectAllVisible" />
+    <UButton size="sm" variant="ghost" icon="lucide:x" label="Clear" @click="selectedVariables = []" />
+    <div class="ml-auto flex items-center gap-1">
+      <VariableGithubSync :selected-variables />
+      <UDropdownMenu
+        :items="teamEnv.map(env => ({ label: `For ${capitalize(env.name)}`, icon: 'lucide:copy', onSelect: () => copyEnv(selectedVariables, env.id) }))"
+        :content="{ align: 'end' }"
+      >
+        <UButton size="sm" icon="lucide:copy" variant="ghost" label="Copy" />
+      </UDropdownMenu>
+      <UDropdownMenu v-if="groups.length" :items="groupMenuItems" :content="{ align: 'end' }">
+        <UButton size="sm" variant="ghost" icon="lucide:folder-plus" label="Group" />
+      </UDropdownMenu>
+      <UButton
+        size="sm"
+        variant="ghost"
+        class="text-error"
+        icon="lucide:trash-2"
+        label="Delete"
+        :loading
+        @click="openDeleteModal"
+      />
+    </div>
   </div>
 </template>

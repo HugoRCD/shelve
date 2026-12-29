@@ -102,7 +102,6 @@ async function resendCode() {
         size="lg"
         block
         :disabled="loading"
-        class="rounded-none"
         @click="emit('backToEmail')"
       >
         Use different email

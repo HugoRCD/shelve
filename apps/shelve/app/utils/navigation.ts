@@ -10,24 +10,30 @@ export function getNavigation(where: Where, teamSlug?: string): Navigation[] {
         {
           name: 'Projects',
           to: `/${teamSlug}`,
-          icon: 'nucleo:house',
+          icon: 'lucide:layout-grid',
           title: 'Projects',
         },
         {
           name: 'Team',
-          to: `/${teamSlug}/team/members`,
-          icon: 'nucleo:users',
+          to: `/${teamSlug}/team`,
+          icon: 'lucide:users',
           title: 'Team',
         },
         {
           name: 'Environments',
           to: `/${teamSlug}/environments`,
-          icon: 'nucleo:cloud',
+          icon: 'lucide:layers',
           title: 'Environments',
         },
       ]
     case 'user':
       return [
+        {
+          name: 'Profile',
+          to: '/user/profile',
+          icon: 'lucide:user',
+          title: 'Profile',
+        },
         {
           name: 'My secrets',
           to: '/user/secrets',
@@ -35,16 +41,22 @@ export function getNavigation(where: Where, teamSlug?: string): Navigation[] {
           title: 'My secrets',
         },
         {
-          name: 'API Keys',
+          name: 'API keys',
           to: '/user/api-keys',
-          icon: 'nucleo:key',
-          title: 'API Keys',
+          icon: 'lucide:key-round',
+          title: 'API keys',
         },
         {
           name: 'Integrations',
           to: '/user/integrations',
-          icon: 'nucleo:algorithm',
+          icon: 'lucide:blocks',
           title: 'Integrations',
+        },
+        {
+          name: 'Settings',
+          to: '/user/settings',
+          icon: 'lucide:settings',
+          title: 'Settings',
         },
       ]
     case 'admin':
@@ -52,13 +64,13 @@ export function getNavigation(where: Where, teamSlug?: string): Navigation[] {
         {
           name: 'Dashboard',
           to: '/admin',
-          icon: 'nucleo:shield-check',
+          icon: 'lucide:shield-check',
           title: 'Dashboard',
         },
         {
           name: 'Emails',
           to: '/admin/emails',
-          icon: 'nucleo:list-checkbox',
+          icon: 'lucide:mail',
           title: 'Emails',
         },
       ]

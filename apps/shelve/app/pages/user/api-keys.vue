@@ -22,7 +22,7 @@ const columns: TableColumn<ApiKey>[] = [
   },
   {
     accessorKey: 'lastRequest',
-    header: 'Last Used',
+    header: 'Last used',
   },
   {
     accessorKey: 'expiresAt',
@@ -30,7 +30,7 @@ const columns: TableColumn<ApiKey>[] = [
   },
   {
     accessorKey: 'actions',
-    header: 'Actions',
+    header: '',
   },
 ]
 
@@ -38,7 +38,8 @@ const items = (row: ApiKey) => [
   [
     {
       label: 'Delete',
-      icon: 'lucide:trash',
+      icon: 'lucide:trash-2',
+      color: 'error' as const,
       onSelect: () => {
         modal.open({
           title: 'Are you sure?',
@@ -98,26 +99,23 @@ function isApiKeyActive(value: string | Date | null) {
 fetchApiKeys()
 
 useSeoMeta({
-  title: 'API Keys',
+  title: 'API keys',
 })
 </script>
 
 <template>
   <PageSection
-    title="API Keys"
-    description="Manage your API keys for the CLI and CI"
+    title="Account"
+    description="Keys for the CLI and CI."
   >
+    <template #tabs>
+      <NavigationTabs where="user" />
+    </template>
+
     <UTable
       :columns
       :data="filteredApiKeys"
       :loading
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
     >
       <template #start-cell="{ row }">
         <ApiKeyToggle :start="row.original.start" />
@@ -126,37 +124,40 @@ useSeoMeta({
         <ApiKeyScopes :api-key="row.original" />
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created At" />
+        <DatePopover :date="row.original.createdAt" label="Created" />
       </template>
       <template #lastRequest-cell="{ row }">
-        <span class="flex items-center gap-1">
-          <DatePopover v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last Used" />
-          <span v-else class="text-sm text-muted">never</span>
-          <UTooltip v-if="!isApiKeyActive(row.original.lastRequest)" text="API key seems to be inactive">
-            <UIcon name="heroicons-outline:clock" class="size-4 text-red-600" />
-          </UTooltip>
-          <UTooltip v-else text="API key is active">
-            <UIcon name="heroicons-outline:clock" class="size-4 text-muted" />
-          </UTooltip>
-        </span>
+        <UTooltip :text="isApiKeyActive(row.original.lastRequest) ? 'Used in the last 7 days' : 'Not used in the last 7 days'">
+          <span class="inline-flex items-center gap-2">
+            <span class="size-1.5 shrink-0 rounded-full" :class="isApiKeyActive(row.original.lastRequest) ? 'bg-success' : 'bg-accented'" />
+            <DatePopover v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
+            <span v-else class="text-muted">Never</span>
+          </span>
+        </UTooltip>
       </template>
       <template #expiresAt-cell="{ row }">
         <DatePopover v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
-        <span v-else class="text-sm text-muted">never</span>
+        <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">
-        <UDropdownMenu :items="items(row.original)">
-          <UButton
-            variant="ghost"
-            icon="heroicons:ellipsis-horizontal-20-solid"
-          />
-        </UDropdownMenu>
+        <div class="flex justify-end">
+          <UDropdownMenu :items="items(row.original)" :content="{ align: 'end' }">
+            <UButton variant="ghost" size="sm" icon="lucide:ellipsis" :aria-label="`Actions for ${row.original.name}`" />
+          </UDropdownMenu>
+        </div>
       </template>
     </UTable>
 
     <template #actions>
+      <UInput
+        v-model="search"
+        size="sm"
+        placeholder="Search API keys"
+        aria-label="Search API keys"
+        icon="lucide:search"
+        class="w-48"
+      />
       <ApiKeyCreate @create="fetchApiKeys" />
-      <UInput v-model="search" size="sm" placeholder="Search API keys" />
     </template>
   </PageSection>
 </template>

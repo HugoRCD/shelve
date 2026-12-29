@@ -33,22 +33,22 @@ const items = [
 </script>
 
 <template>
-  <UPopover v-model:open="open" arrow>
+  <UPopover v-model:open="open">
     <div>
-      <UTooltip :content="{ side: 'top' }" text="Generate a random password">
-        <UButton variant="soft" icon="lucide:lock-keyhole" />
+      <UTooltip :content="{ side: 'top' }" text="Generate a password">
+        <UButton variant="ghost" icon="lucide:dices" aria-label="Generate a password" />
       </UTooltip>
     </div>
     <template #content>
       <div class="w-72 flex flex-col gap-4 p-4">
-        <h3 class="text-sm font-semibold">
-          Generate Password
+        <h3 class="text-sm font-medium text-highlighted">
+          Generate a password
         </h3>
         <form class="flex flex-col gap-4" @submit.prevent="generatePassword">
-          <UFormField :label="`Password Length (${length})`">
+          <UFormField :label="`Length (${length})`">
             <USlider v-model="length" :min="5" :max="35" />
           </UFormField>
-          <UCheckbox v-model="includeSymbols" label="Include Symbols" />
+          <UCheckbox v-model="includeSymbols" label="Include symbols" />
           <USeparator />
           <UButton label="Generate" type="submit" />
         </form>

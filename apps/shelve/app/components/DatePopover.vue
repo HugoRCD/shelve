@@ -87,21 +87,17 @@ const additionalInfo = computed(() => {
 
 <template>
   <UPopover
-    arrow
     mode="hover"
-    :ui="{
-      content: 'min-w-80 p-0',
-      panel: 'rounded-lg border border-default bg-background shadow-lg'
-    }"
+    :ui="{ content: 'min-w-72' }"
     :placement
   >
-    <span class="text-sm cursor-pointer transition-colors font-medium text-nowrap">
+    <span class="cursor-default text-sm text-nowrap text-muted tabular-nums">
       {{ relativeTime }}
     </span>
 
     <template #content>
       <div class="p-3">
-        <div class="text-sm font-medium mb-2">
+        <div class="text-sm font-medium text-highlighted mb-2">
           {{ label }}
         </div>
 
@@ -115,7 +111,7 @@ const additionalInfo = computed(() => {
         </div>
 
         <div class="mt-2 pt-2 border-t border-default">
-          <div class="text-xs">
+          <div class="text-xs text-muted">
             {{ additionalInfo }}
           </div>
         </div>

@@ -50,85 +50,27 @@ async function createTeamAndCompleteOnboarding(event: FormSubmitEvent<Schema>) {
 </script>
 
 <template>
-  <div class="flex overflow-hidden size-full flex-col items-center justify-center">
-    <div class="absolute top-4 left-4 opacity-20">
-      <UTooltip text="Logout">
-        <UButton icon="lucide:log-out" variant="ghost" @click="useLogout()" />
-      </UTooltip>
-    </div>
-    <Motion
-      class="bg-white rounded-full w-50 h-96 blur-[250px] absolute -top-40 select-none"
-      :initial="{
-        opacity: 0,
-      }"
-      :animate="{
-        opacity: 1,
-      }"
-      :transition="{
-        duration: 0.4,
-      }"
-    />
-    <Motion
-      class="mx-auto w-full flex flex-col items-center justify-center gap-2 text-center"
-      :initial="{
-        scale: 1.1,
-        opacity: 0,
-        filter: 'blur(10px)'
-      }"
-      :animate="{
-        scale: 1,
-        opacity: 1,
-        filter: 'blur(0px)'
-      }"
-      :transition="{
-        duration: 0.7,
-        delay: 0.4
-      }"
-    >
-      <Logo :text="false" size="size-10" />
-      <div class="flex flex-col items-center gap-1">
-        <h1 class="text-center main-gradient text-3xl leading-9 italic">
-          <ScrambleText label="Welcome to Shelve" />
-        </h1>
-        <p class="text-muted italic">
-          Let's create your first team together
-        </p>
-      </div>
-    </Motion>
-    <Motion
-      class="mt-6 space-y-2 w-full mx-auto max-w-xs"
-      :initial="{
-        scale: 1.1,
-        opacity: 0,
-        filter: 'blur(10px)',
-      }"
-      :animate="{
-        scale: 1,
-        opacity: 1,
-        filter: 'blur(0px)'
-      }"
-      :transition="{
-        duration: 0.7,
-        delay: 0.7
-      }"
-    >
-      <UForm :state :schema class="space-y-2" @submit="createTeamAndCompleteOnboarding">
-        <UFormField name="teamName">
-          <UInput
-            v-model="state.teamName"
-            class="w-full"
-            placeholder="Nuxtlabs, Vercel, etc."
-          />
-        </UFormField>
-        <UButton
-          label="Create Team"
-          variant="subtle"
-          icon="lucide:circle-plus"
-          block
-          loading-auto
-          type="submit"
-        />
-      </UForm>
-    </Motion>
-  </div>
+  <AuthPage title="Welcome to Shelve">
+    <template #description>
+      Projects and secrets belong to a team. Create yours to start.
+    </template>
+
+    <UForm :state :schema class="flex flex-col gap-4 p-6 sm:p-8" @submit="createTeamAndCompleteOnboarding">
+      <UFormField name="teamName" label="Team name">
+        <UInput v-model="state.teamName" size="lg" class="w-full" placeholder="Acme" autofocus />
+      </UFormField>
+      <UButton label="Create team" size="lg" block loading-auto type="submit" />
+    </UForm>
+
+    <template #footer>
+      <UButton
+        variant="ghost"
+        size="sm"
+        class="mt-6 text-muted"
+        icon="lucide:log-out"
+        label="Log out"
+        @click="useLogout()"
+      />
+    </template>
+  </AuthPage>
 </template>

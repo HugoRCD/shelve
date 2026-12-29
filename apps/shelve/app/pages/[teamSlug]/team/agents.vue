@@ -75,26 +75,16 @@ useSeoMeta({ title: 'Agents' })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <p class="text-sm text-muted">
-        Trusted agents sign in with their platform's identity and get a read-only key that lasts an hour. Works with Amp, Cursor, Devin, GitHub Actions and Vercel.
-      </p>
+  <div class="flex flex-col">
+    <Teleport defer to="#page-actions">
       <AgentTrust :team-slug @trust="fetchAgents" />
-    </div>
+    </Teleport>
 
     <UTable
       :columns
       :data="agents"
       :loading
       empty="No trusted agents yet."
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
     >
       <template #identity-cell="{ row }">
         <p class="font-medium text-highlighted">
@@ -122,17 +112,19 @@ useSeoMeta({ title: 'Agents' })
       </template>
       <template #lastUsedAt-cell="{ row }">
         <DatePopover v-if="row.original.lastUsedAt" :date="row.original.lastUsedAt" label="Last used" />
-        <span v-else class="text-sm text-muted">never</span>
+        <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">
-        <UButton
-          size="sm"
-          color="error"
-          variant="ghost"
-          icon="lucide:trash-2"
-          label="Remove"
-          @click="remove(row.original)"
-        />
+        <div class="flex justify-end">
+          <UButton
+            size="sm"
+            variant="ghost"
+            class="text-muted hover:text-error"
+            icon="lucide:trash-2"
+            label="Remove"
+            @click="remove(row.original)"
+          />
+        </div>
       </template>
     </UTable>
   </div>
