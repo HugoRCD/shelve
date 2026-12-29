@@ -43,10 +43,10 @@ const { updateLoading } = envService
 
 async function create() {
   await envService.createEnvironment(newEnv.value, newIsProduction.value)
-  await fetchEnvironments()
   newEnv.value = ''
   newIsProduction.value = false
   open.value = false
+  await fetchEnvironments()
 }
 
 async function updateEnv(env: Environment, close: () => void) {
@@ -83,6 +83,14 @@ function openDeleteModal(env: Environment) {
 }
 
 function createEnvironment() {
+  if (!newEnv.value) {
+    toast.error('Environment name is required')
+    return
+  }
+  if (environments.value?.some(({ name }) => name === newEnv.value)) {
+    toast.error('Environment name already exists')
+    return
+  }
   toast.promise(create(), {
     loading: 'Creating environment...',
     success: 'Environment created successfully',

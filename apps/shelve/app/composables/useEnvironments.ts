@@ -21,14 +21,6 @@ export function useEnvironmentsService() {
   }
 
   async function createEnvironment(name: string, isProduction: boolean) {
-    if (!name) {
-      toast.error('Environment name is required')
-      return
-    }
-    if (environments.value?.find(env => env.name === name)) {
-      toast.error('Environment name already exists')
-      return
-    }
     createLoading.value = true
     try {
       await $fetch(`/api/teams/${teamSlug}/environments`, {
@@ -38,10 +30,9 @@ export function useEnvironmentsService() {
           isProduction
         },
       })
-    } catch (error) {
-      toast.error('Failed to create environment')
+    } finally {
+      createLoading.value = false
     }
-    createLoading.value = false
   }
 
   async function updateEnvironment(environment: Environment) {
