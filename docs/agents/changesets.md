@@ -9,7 +9,7 @@ Every feature, fix, or notable change to the app or the CLI **must** include a c
 - `@shelve/app` — for changes to the main Shelve application.
 - `@shelve/cli` — for changes to the CLI (published to npm).
 
-Never name `@shelve/lp`, `@shelve/vault`, or `@shelve/base` in a changeset. They have no `version`, so `pnpm version` leaves the file in `.changeset/`, and the release action doesn't publish `@shelve/cli` while a changeset is left. If a change to one of them also changes the app or the CLI, name only `@shelve/app` or `@shelve/cli`.
+Never name `@shelve/lp`, `@shelve/vault`, or `@shelve/base` in a changeset. They have no `version`, so `pnpm version` leaves the file in `.changeset/`, and the release action doesn't publish `@shelve/cli` while a changeset is left. If a change to one of them also changes the app or the CLI, name only `@shelve/app` or `@shelve/cli`. The `changesets` job in CI fails when a changeset would block the release this way.
 
 Choose the semver bump type (`patch`, `minor`, `major`) and write a short summary of the change.
 

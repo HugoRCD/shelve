@@ -37,6 +37,40 @@ jobs:
       - name: Run tests
         run: pnpm run test
 
+  changesets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.23.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The release only publishes to npm once `changeset version` has used up every changeset.
+      # Without a changelog, the command needs no GitHub token.
+      - name: Check that no changeset blocks the release
+        run: |
+          jq '.changelog = false' .changeset/config.json > "$RUNNER_TEMP/config.json"
+          mv "$RUNNER_TEMP/config.json" .changeset/config.json
+          pnpm exec changeset version
+          left=$(find .changeset -name '*.md' ! -name README.md | xargs)
+          if [ -n "$left" ]; then
+            echo "::error::These changesets block the npm publish: $left. See docs/agents/changesets.md"
+            exit 1
+          fi
+
   cli-playground:
     runs-on: ubuntu-latest
     steps:
