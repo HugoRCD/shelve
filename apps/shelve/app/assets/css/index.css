@@ -142,6 +142,10 @@ body {
   }
 }
 
+[data-reduce-motion] .slot::after {
+  animation: none;
+}
+
 /* The light goes out when the pointer leaves the grid. */
 :not(:hover) > .slot {
   --x: -300px !important;

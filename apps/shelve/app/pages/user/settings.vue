@@ -19,14 +19,6 @@ const collapseGroups = useCookie<boolean>('collapseGroups', {
   default: () => false,
 })
 
-function setPrefersReducedMotion() {
-  if (reduceMotion.value) {
-    document.documentElement.setAttribute('data-reduce-motion', 'reduce')
-  } else {
-    document.documentElement.removeAttribute('data-reduce-motion')
-  }
-}
-
 const themes = [
   { value: 'light', label: 'Light', icon: 'lucide:sun' },
   { value: 'dark', label: 'Dark', icon: 'lucide:moon' },
@@ -59,10 +51,6 @@ const settingsOptions = ref([
     modelValue: reduceMotion,
   }
 ])
-
-watch(reduceMotion, () => {
-  setPrefersReducedMotion()
-})
 
 useSeoMeta({
   title: 'Settings',

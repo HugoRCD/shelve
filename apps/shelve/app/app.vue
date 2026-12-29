@@ -17,7 +17,7 @@ watch(reduceMotion, (value) => {
 </script>
 
 <template>
-  <Html lang="en">
+  <Html lang="en" :data-reduce-motion="reduceMotion ? 'reduce' : undefined">
     <Body class="overscroll-y-none selection:bg-primary relative overflow-x-hidden selection:text-inverted">
       <ShelveMeta title="Application" />
       <MotionConfig :reduce-motion="reduceMotion ? 'always' : 'never'">

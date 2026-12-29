@@ -35,11 +35,11 @@ const columns = [
 
 const {
   loading,
-  updateLoading,
   environments,
   fetchEnvironments,
 } = useEnvironmentsService()
 const envService = useEnvironmentsService()
+const { updateLoading } = envService
 
 async function create() {
   await envService.createEnvironment(newEnv.value, newIsProduction.value)
@@ -49,8 +49,9 @@ async function create() {
   open.value = false
 }
 
-async function updateEnv(env: Environment) {
+async function updateEnv(env: Environment, close: () => void) {
   await envService.updateEnvironment(env)
+  close()
   await fetchEnvironments()
 }
 
@@ -89,8 +90,8 @@ function createEnvironment() {
   })
 }
 
-function updateEnvironment(env: Environment) {
-  toast.promise(updateEnv(env), {
+function updateEnvironment(env: Environment, close: () => void) {
+  toast.promise(updateEnv(env, close), {
     loading: 'Updating environment...',
     success: 'Environment updated successfully',
     error: 'Error updating environment',
@@ -142,7 +143,7 @@ useSeoMeta({
           <UPopover v-if="canUpdate" :content="{ align: 'end' }" @update:open="value => { if (value) draft = { ...row.original } }">
             <UButton variant="ghost" size="sm" icon="lucide:pencil" :aria-label="`Edit ${row.original.name}`" />
             <template #content="{ close }">
-              <form v-if="draft" class="flex w-80 flex-col gap-4 p-4" @submit.prevent="updateEnvironment(draft); close()">
+              <form v-if="draft" class="flex w-80 flex-col gap-4 p-4" @submit.prevent="updateEnvironment(draft, close)">
                 <UFormField label="Name">
                   <UInput v-model="draft.name" required class="w-full" />
                 </UFormField>

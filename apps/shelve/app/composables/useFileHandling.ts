@@ -1,5 +1,5 @@
 import { parseEnvFile } from '@utils'
-import { useDropZone } from '@vueuse/core'
+import { useDropZone, useEventListener } from '@vueuse/core'
 
 export function useFileHandling(updateVariables: (vars: Array<{ index: number, key: string, value: string }>) => void) {
   const dropZoneRef = ref<HTMLElement>()
@@ -46,16 +46,14 @@ export function useFileHandling(updateVariables: (vars: Array<{ index: number, k
       : ''
   )
 
-  onMounted(() => {
-    document.addEventListener('paste', (e) => {
-      const { clipboardData } = e
-      if (!clipboardData) return
-      const content = clipboardData.getData('text')
-      const target = e.target as HTMLElement
-      if (!target?.closest('#varCreation') || !content.includes('=')) return
-      e.preventDefault()
-      processEnvContent(content)
-    })
+  useEventListener('paste', (e) => {
+    const { clipboardData } = e
+    if (!clipboardData) return
+    const content = clipboardData.getData('text')
+    const target = e.target as HTMLElement
+    if (!target?.closest('#varCreation') || !content.includes('=')) return
+    e.preventDefault()
+    processEnvContent(content)
   })
 
   const triggerFileInput = () => fileInputRef.value?.click()

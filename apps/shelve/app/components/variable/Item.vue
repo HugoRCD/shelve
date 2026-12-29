@@ -33,7 +33,8 @@ const targetIds = computed(() => {
 })
 
 const emit = defineEmits(['toggleSelected'])
-const localVariable = ref(variable)
+// A copy, so typing doesn't change the saved variable.
+const localVariable = ref({ ...variable })
 const localDescription = ref(variable.description || '')
 const localGroupId = ref(variable.groupId || undefined)
 
@@ -41,12 +42,14 @@ const environmentsValues = ref<Record<string, string>>(
   Object.fromEntries(environments.map((env) => [env.id, variable.values.find((v) => v.environmentId === env.id)?.value ?? ''])),
 )
 
-watch(() => variable, (newValue) => {
-  localVariable.value = newValue
-  localDescription.value = newValue.description || ''
-  localGroupId.value = newValue.groupId || undefined
-  environmentsValues.value = Object.fromEntries(environments.map((env) => [env.id, newValue.values.find((v) => v.environmentId === env.id)?.value ?? '']))
-})
+function resetDraft() {
+  localVariable.value = { ...variable }
+  localDescription.value = variable.description || ''
+  localGroupId.value = variable.groupId || undefined
+  environmentsValues.value = Object.fromEntries(environments.map((env) => [env.id, variable.values.find((v) => v.environmentId === env.id)?.value ?? '']))
+}
+
+watch(() => variable, resetDraft)
 
 const groupItems = computed(() =>
   [{ label: 'None', value: undefined }, ...groups.value.map((g) => ({ label: g.name, value: g.id }))]
@@ -160,7 +163,7 @@ const items = computed(() => [
           <UCheckbox :model-value="isSelected" :disabled="showEdit" :aria-label="`Select ${variable.key}`" />
           <div class="min-w-0 flex-1 pr-3">
             <p class="truncate font-mono text-sm text-highlighted" :title="variable.key">
-              {{ localVariable.key }}
+              {{ variable.key }}
             </p>
             <p v-if="variable.description" class="truncate text-xs text-dimmed">
               {{ variable.description }}
@@ -244,7 +247,7 @@ const items = computed(() => [
             :loading="deleteLoading"
             @click="deleteVariable(variable.id)"
           />
-          <UButton size="sm" variant="ghost" label="Cancel" @click="showEdit = false" />
+          <UButton size="sm" variant="ghost" label="Cancel" @click="resetDraft(); showEdit = false" />
           <UButton v-if="canUpdate" size="sm" type="submit" label="Save" :loading="updateLoading" />
         </div>
       </form>

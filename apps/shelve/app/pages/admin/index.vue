@@ -272,11 +272,17 @@ useSeoMeta({
         </div>
       </template>
       <template #onboarding-cell="{ row }">
-        <UIcon v-if="row.original.onboarding" name="lucide:check" class="block size-4 text-success" aria-label="Yes" />
+        <template v-if="row.original.onboarding">
+          <UIcon name="lucide:check" class="block size-4 text-success" aria-hidden="true" />
+          <span class="sr-only">Yes</span>
+        </template>
         <span v-else class="text-dimmed">No</span>
       </template>
       <template #cliInstalled-cell="{ row }">
-        <UIcon v-if="row.original.cliInstalled" name="lucide:check" class="block size-4 text-success" aria-label="Yes" />
+        <template v-if="row.original.cliInstalled">
+          <UIcon name="lucide:check" class="block size-4 text-success" aria-hidden="true" />
+          <span class="sr-only">Yes</span>
+        </template>
         <span v-else class="text-dimmed">No</span>
       </template>
       <template #createdAt-cell="{ row }">

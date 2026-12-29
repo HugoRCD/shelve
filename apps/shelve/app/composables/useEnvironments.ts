@@ -58,10 +58,9 @@ export function useEnvironmentsService() {
           isProduction: environment.isProduction
         },
       })
-    } catch (error) {
-      toast.error('Failed to update environment')
+    } finally {
+      updateLoading.value = false
     }
-    updateLoading.value = false
   }
 
   async function deleteEnvironment(environment: Environment) {
