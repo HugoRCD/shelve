@@ -216,7 +216,8 @@ export function registerAccessControlTests(ctx: E2EContext) {
       return emails
     }
     const read: ApiKeyScopes = { permissions: ['read'] }
-    const everyone = ['e2e@shelve.cloud', intruderEmail].sort()
+    // The mate joined in the agent tests.
+    const everyone = ['e2e@shelve.cloud', 'e2e-mate@shelve.cloud', intruderEmail].sort()
 
     for (const scope of [{ projectIds: [ctx.projectId] }, { environmentIds: [environments[0]!.id] }]) {
       expect(await readMembers(await createToken('no-teammates', { ...read, ...scope }))).toEqual(paths.map(() => ['e2e@shelve.cloud']))
