@@ -151,7 +151,7 @@ const handlePasswordGenerated = (password: string, index: number) => variablesIn
           size="sm"
           variant="ghost"
           icon="lucide:plus"
-          class="self-start"
+          class="-ml-2.5 self-start"
           @click="addVariable"
         />
       </div>

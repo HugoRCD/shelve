@@ -8,8 +8,6 @@ const { project } = defineProps<{
 const route = useRoute()
 const teamSlug = route.params.teamSlug as string
 
-const active = useState('active-project')
-
 // `owner/name`, or nothing when the repository is hosted elsewhere.
 const repository = computed(() => project.repository?.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/)?.[1])
 </script>
@@ -17,37 +15,25 @@ const repository = computed(() => project.repository?.match(/github\.com\/([^/]+
 <template>
   <NuxtLink
     :to="`/${teamSlug}/projects/${project.id}/variables`"
-    class="slot group flex min-h-32 flex-col justify-between gap-6 p-(--app-gutter) outline-inverted/40 focus-visible:outline-2 focus-visible:-outline-offset-2"
-    @click="active = project.id"
+    class="slab group flex h-full min-h-38 flex-col text-sm outline-inverted/40 focus-visible:outline-2"
   >
-    <div class="flex min-w-0 items-start gap-3.5">
-      <UAvatar :src="project.logo" :alt="project.name" size="lg" class="rounded-md ring ring-default" />
-      <div class="min-w-0 flex-1">
-        <h3 class="truncate text-sm font-medium text-highlighted" :class="{ active: active === project.id }">
-          {{ project.name }}
-        </h3>
-        <p v-if="project.description" class="truncate text-sm text-muted" :class="{ active: active === project.id }">
-          {{ project.description }}
-        </p>
-      </div>
-      <UIcon name="lucide:arrow-up-right" class="size-4 shrink-0 self-start text-dimmed transition-colors group-hover:text-highlighted" />
-    </div>
-    <div class="flex h-5 min-w-0 items-center justify-between gap-4 text-xs text-dimmed">
-      <span v-if="repository" class="flex min-w-0 items-center gap-1.5">
-        <UIcon name="simple-icons:github" class="size-3.5 shrink-0" />
-        <span class="truncate">{{ repository }}</span>
+    <span class="flex flex-1 items-start gap-3.5 p-5">
+      <UAvatar :src="project.logo" :alt="project.name" size="xl" class="rounded-lg ring ring-default" />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-base/5 font-medium text-highlighted">{{ project.name }}</span>
+        <span v-if="project.description" class="mt-1 line-clamp-2 text-muted" :title="project.description">{{ project.description }}</span>
       </span>
-      <DatePopover :date="project.updatedAt" label="Last updated" class="ml-auto shrink-0 text-xs! text-dimmed!" />
-    </div>
+      <UIcon name="lucide:arrow-up-right" class="size-4 shrink-0 text-dimmed group-hover:text-highlighted" />
+    </span>
+    <span class="flex h-11 items-center justify-between gap-4 border-t border-default px-5 text-muted">
+      <span class="flex min-w-0 items-center gap-2">
+        <template v-if="repository">
+          <UIcon name="simple-icons:github" class="size-3.5 shrink-0" />
+          <span class="truncate">{{ repository }}</span>
+        </template>
+        <span v-else class="text-dimmed">No repository</span>
+      </span>
+      <RelativeTime :date="project.updatedAt" label="Last updated" />
+    </span>
   </NuxtLink>
 </template>
-
-<style scoped>
-h3.active {
-  view-transition-name: project-name;
-}
-
-p.active {
-  view-transition-name: project-description;
-}
-</style>

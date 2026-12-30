@@ -86,6 +86,10 @@ async function addFor(env: Environment) {
   form.value?.querySelector<HTMLInputElement>(`#value-${variable.id}-${env.id}`)?.focus()
 }
 
+async function save() {
+  if (await updateVariable(variableToUpdate.value)) showEdit.value = false
+}
+
 const handleClick = (event: MouseEvent) => {
   emit('toggleSelected', event)
 }
@@ -180,7 +184,7 @@ const items = computed(() => [
           v-for="env in environments"
           :key="env.id"
           type="button"
-          class="group/cell relative flex min-w-0 cursor-pointer items-center justify-center border-l border-default text-muted outline-inverted/40 transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 max-md:hidden"
+          class="group/cell relative flex min-w-0 cursor-pointer items-center border-l px-3 border-default text-muted outline-inverted/40 transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2 max-md:hidden"
           :class="saved[env.id] ? 'hover:bg-elevated' : 'hatch'"
           :aria-label="saved[env.id] ? `Copy ${variable.key} for ${env.name}` : `${variable.key} has no value in ${env.name}. Add one`"
           :title="saved[env.id] ? `Copy for ${env.name}` : `No value in ${env.name}. Add one`"
@@ -188,12 +192,12 @@ const items = computed(() => [
         >
           <template v-if="saved[env.id]">
             <span class="font-mono text-xs tracking-widest group-hover/cell:opacity-0 group-focus-visible/cell:opacity-0">••••••</span>
-            <UIcon :name="copiedId === env.id ? 'lucide:check' : 'lucide:copy'" class="absolute size-3.5 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
+            <UIcon :name="copiedId === env.id ? 'lucide:check' : 'lucide:copy'" class="absolute left-3 size-3.5 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
           </template>
           <UIcon v-else name="lucide:plus" class="size-3.5 opacity-0 group-hover/cell:opacity-100 group-focus-visible/cell:opacity-100" />
         </button>
         <div class="flex items-center border-l border-default px-3 max-md:hidden">
-          <DatePopover :date="variable.updatedAt" label="Last updated" class="text-xs! text-muted!" />
+          <RelativeTime :date="variable.updatedAt" label="Last updated" class="text-xs! text-muted!" />
         </div>
         <div class="flex shrink-0 items-center justify-end pr-3">
           <UButton
@@ -208,7 +212,7 @@ const items = computed(() => [
           />
         </div>
       </div>
-      <form v-if="showEdit" ref="form" class="flex flex-col gap-5 border-t border-default bg-muted px-(--app-gutter) py-5" @submit.prevent="updateVariable(variableToUpdate)">
+      <form v-if="showEdit" ref="form" class="flex flex-col gap-5 border-t border-default bg-muted px-(--app-gutter) py-5" @submit.prevent="save">
         <div class="grid gap-4 md:grid-cols-3">
           <UFormField label="Name">
             <VariableInput v-model="localVariable.key" type="key" class="w-full" />
@@ -242,7 +246,7 @@ const items = computed(() => [
             v-if="canDelete"
             size="sm"
             variant="ghost"
-            class="mr-auto text-error"
+            class="mr-auto -ml-2.5 text-error"
             label="Delete"
             :loading="deleteLoading"
             @click="deleteVariable(variable.id)"

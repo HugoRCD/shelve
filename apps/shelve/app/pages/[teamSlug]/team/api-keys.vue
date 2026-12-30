@@ -22,7 +22,7 @@ const columns = computed<TableColumn<TeamApiKey>[]>(() => [
   ...canRevoke.value ? [{ accessorKey: 'actions', header: '' }] : [],
 ])
 
-const apiKeys = ref<TeamApiKey[]>([])
+const apiKeys = useState<TeamApiKey[]>(`api-keys-${teamSlug}`, () => [])
 const search = ref('')
 const loading = ref(false)
 
@@ -86,6 +86,7 @@ useSeoMeta({ title: 'API keys' })
       :columns
       :data="filteredApiKeys"
       :loading
+      :empty="loading ? ' ' : 'No API keys.'"
     >
       <template #user-cell="{ row }">
         <span class="flex items-center gap-2">
@@ -100,11 +101,11 @@ useSeoMeta({ title: 'API keys' })
         <ApiKeyScopes :api-key="row.original" />
       </template>
       <template #lastRequest-cell="{ row }">
-        <DatePopover v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
+        <RelativeTime v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
         <span v-else class="text-muted">Never</span>
       </template>
       <template #expiresAt-cell="{ row }">
-        <DatePopover v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
+        <RelativeTime v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
         <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">

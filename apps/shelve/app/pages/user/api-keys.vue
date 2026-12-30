@@ -58,7 +58,7 @@ const items = (row: ApiKey) => [
   ],
 ]
 
-const apiKeys = ref<ApiKey[]>([])
+const apiKeys = useState<ApiKey[]>('user-api-keys', () => [])
 const search = ref('')
 const loading = ref(false)
 
@@ -116,6 +116,7 @@ useSeoMeta({
       :columns
       :data="filteredApiKeys"
       :loading
+      :empty="loading ? ' ' : 'No API keys.'"
     >
       <template #start-cell="{ row }">
         <ApiKeyToggle :start="row.original.start" />
@@ -124,19 +125,19 @@ useSeoMeta({
         <ApiKeyScopes :api-key="row.original" />
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created" />
+        <RelativeTime :date="row.original.createdAt" label="Created" />
       </template>
       <template #lastRequest-cell="{ row }">
         <UTooltip :text="isApiKeyActive(row.original.lastRequest) ? 'Used in the last 7 days' : 'Not used in the last 7 days'">
           <span class="inline-flex items-center gap-2">
             <span class="size-1.5 shrink-0 rounded-full" :class="isApiKeyActive(row.original.lastRequest) ? 'bg-success' : 'bg-accented'" />
-            <DatePopover v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
+            <RelativeTime v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
             <span v-else class="text-muted">Never</span>
           </span>
         </UTooltip>
       </template>
       <template #expiresAt-cell="{ row }">
-        <DatePopover v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
+        <RelativeTime v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
         <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">

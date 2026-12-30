@@ -69,7 +69,7 @@ useSeoMeta({ title: 'Secrets' })
       :columns
       :data="secrets"
       :loading="status === 'pending'"
-      empty="No shared secrets yet."
+      :empty="status === 'pending' ? ' ' : 'No shared secrets yet.'"
     >
       <template #key-cell="{ row }">
         <p class="truncate font-mono text-sm font-normal text-highlighted" :title="row.original.key">
@@ -90,7 +90,7 @@ useSeoMeta({ title: 'Secrets' })
         </div>
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Changed" />
+        <RelativeTime :date="row.original.updatedAt" label="Changed" />
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">

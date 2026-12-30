@@ -84,6 +84,9 @@ const sectionDescription = computed(() => {
   }
 })
 
+// A tab's code is ready before the first click.
+onMounted(() => items.value.forEach(({ value }) => preloadRouteComponents(`/${teamSlug}/team/${value}`)))
+
 useSeoMeta({
   titleTemplate: () => `%s - ${currentTeam.value.name} Team - Shelve`
 })
@@ -100,8 +103,8 @@ useSeoMeta({
         :items
         :content="false"
         variant="link"
-        class="-mb-px"
-        :ui="{ list: 'border-b-0 overflow-x-auto no-scrollbar', trigger: 'shrink-0', indicator: 'bottom-0' }"
+        class="-mx-(--app-gutter) -mb-px"
+        :ui="{ list: 'border-b-0 overflow-x-auto no-scrollbar px-(--app-gutter) scroll-px-(--app-gutter)', trigger: 'shrink-0', indicator: 'bottom-0' }"
       />
     </template>
     <NuxtPage />

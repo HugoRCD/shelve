@@ -67,15 +67,15 @@ definePageMeta({
       <NavigationTabs where="user" />
     </template>
 
-    <div class="panel divide-y divide-default">
-      <div v-for="option in settingsOptions" :key="option.id" class="flex items-center justify-between gap-6 px-(--app-gutter) py-4">
+    <div class="slab mt-6 divide-y divide-default">
+      <div v-for="option in settingsOptions" :key="option.id" class="flex items-center justify-between gap-6 px-5 py-4 sm:px-6">
         <label :for="option.id" class="min-w-0">
           <span class="block text-sm font-medium text-highlighted">{{ option.title }}</span>
           <span class="block text-sm text-pretty text-muted">{{ option.description }}</span>
         </label>
         <USwitch :id="option.id" v-model="option.modelValue" />
       </div>
-      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-(--app-gutter) py-4">
+      <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-6">
         <div>
           <p class="text-sm font-medium text-highlighted">
             Theme

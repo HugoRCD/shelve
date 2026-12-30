@@ -17,7 +17,7 @@ const columns: TableColumn<TrustedAgent>[] = [
   { accessorKey: 'actions', header: '' },
 ]
 
-const agents = ref<TrustedAgent[]>([])
+const agents = useState<TrustedAgent[]>(`agents-${teamSlug}`, () => [])
 const loading = ref(false)
 
 let latestFetch = 0
@@ -84,7 +84,7 @@ useSeoMeta({ title: 'Agents' })
       :columns
       :data="agents"
       :loading
-      empty="No trusted agents yet."
+      :empty="loading ? ' ' : 'No trusted agents yet.'"
     >
       <template #identity-cell="{ row }">
         <p class="font-medium text-highlighted">
@@ -111,7 +111,7 @@ useSeoMeta({ title: 'Agents' })
         </span>
       </template>
       <template #lastUsedAt-cell="{ row }">
-        <DatePopover v-if="row.original.lastUsedAt" :date="row.original.lastUsedAt" label="Last used" />
+        <RelativeTime v-if="row.original.lastUsedAt" :date="row.original.lastUsedAt" label="Last used" />
         <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">

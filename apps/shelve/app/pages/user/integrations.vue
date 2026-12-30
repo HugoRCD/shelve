@@ -3,24 +3,27 @@ import { IntegrationModal } from '#components'
 
 const route = useRoute()
 
-const integrations = [
-  {
-    name: 'GitHub',
-    description: 'Sync secrets with GitHub Actions and repositories',
-    icon: 'simple-icons:github',
-    status: 'available'
-  },
+const github = {
+  name: 'GitHub',
+  description: 'Connect the repositories you choose to Shelve.',
+  icon: 'simple-icons:github',
+}
+
+const abilities = [
+  { icon: 'lucide:send', label: 'Send the variables you pick to a repository\'s Actions secrets' },
+  { icon: 'lucide:git-fork', label: 'Create a project from one of your repositories' },
+]
+
+const upcoming = [
   {
     name: 'Vercel',
     description: 'Sync environment variables with Vercel projects',
     icon: 'simple-icons:vercel',
-    status: 'soon'
   },
   {
     name: 'OpenAI',
     description: 'Store your OpenAI API keys for automated actions',
     icon: 'simple-icons:openai',
-    status: 'soon'
   }
 ]
 
@@ -30,7 +33,7 @@ const { data: githubApps, refresh: refreshGithub } = await useFetch('/api/github
 
 const { on: onIntegrationEvent } = useIntegrationEvents()
 
-const isGithubConnected = computed(() => githubApps.value && githubApps.value.length > 0)
+const isGithubConnected = computed(() => !!githubApps.value?.length)
 
 onMounted(() => {
   const integration = route.query.integration as string
@@ -72,50 +75,20 @@ onMounted(() => {
 
 const overlay = useOverlay()
 
-function openIntegrationModal(integration: any) {
-  if (integration.status === 'soon') {
-    toast.info(`${integration.name} integration coming soon!`, {
-      description: 'This integration is currently in development'
-    })
-    return
-  }
-
+function openGithub() {
   const modal = overlay.create(IntegrationModal)
-  
+
   modal.open({
-    integration,
+    integration: github,
     onConnected() {
       // Events are now handled globally via useIntegrationEvents
     },
   })
 }
 
-function getConnectionStatus(integrationName: string) {
-  switch (integrationName.toLowerCase()) {
-    case 'github':
-      return isGithubConnected.value
-    default:
-      return false
-  }
-}
-
-function getStatusBadge(integration: any) {
-  if (integration.status === 'soon') {
-    return { variant: 'subtle' as const, color: 'neutral' as const, label: 'Soon' }
-  }
-  
-  if (getConnectionStatus(integration.name)) {
-    return { variant: 'subtle' as const, color: 'success' as const, label: 'Connected' }
-  }
-  
-  return { variant: 'subtle' as const, color: 'neutral' as const, label: 'Connect' }
-}
-
 useSeoMeta({
   title: 'Integrations',
 })
-
-const light = usePointerLight()
 </script>
 
 <template>
@@ -127,24 +100,48 @@ const light = usePointerLight()
       <NavigationTabs where="user" />
     </template>
 
-    <div class="panel grid gap-px overflow-hidden sm:grid-cols-2 lg:grid-cols-3" @pointermove="light">
-      <button
-        v-for="integration in integrations"
-        :key="integration.name"
-        type="button"
-        class="flex min-h-28 flex-col justify-between gap-5 p-(--app-gutter) text-left outline-inverted/40 focus-visible:outline-2 focus-visible:-outline-offset-2"
-        :class="integration.status === 'soon' ? 'cursor-default shadow-[0_0_0_1px_var(--ui-border)] text-muted *:opacity-60' : 'slot cursor-pointer'"
-        @click="openIntegrationModal(integration)"
-      >
-        <span class="flex w-full items-center gap-3">
-          <span class="lit flex size-9 shrink-0 items-center justify-center rounded-md">
-            <UIcon :name="integration.icon" class="size-4 text-highlighted" />
-          </span>
-          <span class="flex-1 text-sm font-medium text-highlighted">{{ integration.name }}</span>
-          <UBadge v-bind="getStatusBadge(integration)" />
+    <div class="grid gap-4 pt-6 md:grid-cols-2">
+      <section class="slab grid overflow-hidden md:col-span-2 md:grid-cols-2">
+        <div class="flex flex-col items-start p-6">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-base/5 font-medium text-highlighted">
+              {{ github.name }}
+            </h2>
+            <UBadge v-if="isGithubConnected" color="success" variant="subtle" label="Connected" />
+          </div>
+          <p class="mt-1.5 text-sm text-pretty text-muted">
+            {{ github.description }}
+          </p>
+          <ul class="mt-5 mb-7 space-y-2.5 text-sm">
+            <li v-for="{ icon, label } in abilities" :key="label" class="flex gap-2.5">
+              <UIcon :name="icon" class="mt-0.5 size-4 shrink-0 text-muted" />
+              {{ label }}
+            </li>
+          </ul>
+          <UButton
+            class="mt-auto"
+            :variant="isGithubConnected ? 'outline' : 'solid'"
+            :label="isGithubConnected ? 'Manage' : 'Connect GitHub'"
+            @click="openGithub"
+          />
+        </div>
+        <IntegrationWires :icon="github.icon" :connected="isGithubConnected" class="border-default max-md:border-t md:border-l" />
+      </section>
+
+      <section v-for="{ name, description, icon } in upcoming" :key="name" class="slab flex items-center gap-4 p-5 text-sm">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-elevated ring ring-default">
+          <UIcon :name="icon" class="size-4.5 text-toned" />
         </span>
-        <span class="text-sm text-muted">{{ integration.description }}</span>
-      </button>
+        <div class="min-w-0 flex-1">
+          <h2 class="font-medium text-highlighted">
+            {{ name }}
+          </h2>
+          <p class="text-pretty text-muted">
+            {{ description }}
+          </p>
+        </div>
+        <UBadge variant="subtle" label="Soon" />
+      </section>
     </div>
   </PageSection>
 </template>

@@ -30,8 +30,10 @@ export function useTeamsService() {
     loading.value = true
     try {
       teams.value = await $fetch<Team[]>('/api/teams', { method: 'GET' })
+      return true
     } catch (error) {
       toast.error('Failed to fetch teams')
+      return false
     } finally {
       loading.value = false
     }
@@ -41,6 +43,7 @@ export function useTeamsService() {
     team.value = await $fetch<Team>(`/api/teams/${slug}`, {
       method: 'GET',
     })
+    return team.value
   }
 
   async function selectTeam(team: Team) {

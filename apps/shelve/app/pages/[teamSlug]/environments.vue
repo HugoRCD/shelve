@@ -37,27 +37,31 @@ const {
   loading,
   environments,
   fetchEnvironments,
+  fetchUnreviewed,
 } = useEnvironmentsService()
 const envService = useEnvironmentsService()
 const { updateLoading } = envService
+
+const team = useTeam()
+const refresh = () => Promise.all([fetchEnvironments(), fetchUnreviewed(team.value)])
 
 async function create() {
   await envService.createEnvironment(newEnv.value, newIsProduction.value)
   newEnv.value = ''
   newIsProduction.value = false
   open.value = false
-  await fetchEnvironments()
+  await refresh()
 }
 
 async function updateEnv(env: Environment, close: () => void) {
   await envService.updateEnvironment(env)
   close()
-  await fetchEnvironments()
+  await refresh()
 }
 
 async function deleteEnv(env: Environment) {
   await envService.deleteEnvironment(env)
-  await fetchEnvironments()
+  await refresh()
 }
 
 const overlay = useOverlay()
@@ -141,10 +145,10 @@ useSeoMeta({
         </span>
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created" />
+        <RelativeTime :date="row.original.createdAt" label="Created" />
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Updated" />
+        <RelativeTime :date="row.original.updatedAt" label="Updated" />
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">

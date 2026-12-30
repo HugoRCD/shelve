@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Project } from '@types'
+
 definePageMeta({
   middleware: (to, from) => {
     const projectId = to.params.projectId || from.params.projectId || ''
@@ -16,8 +18,12 @@ const teamSlug = route.params.teamSlug as string
 
 const project = useProject(projectId)
 
+// The team's page has loaded the projects by now.
+project.value ??= useProjects(teamSlug).value?.find(({ id }) => id === +projectId) as Project
 if (!project.value)
   useProjectsService().fetchCurrentProject(+projectId)
+
+onMounted(() => items.forEach(({ value }) => preloadRouteComponents(`/${teamSlug}/projects/${projectId}/${value}`)))
 
 const items = [
   {

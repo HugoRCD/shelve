@@ -14,6 +14,13 @@ export default defineNuxtConfig({
 
   ssr: false,
 
+  experimental: {
+    // The browser neither paints nor takes clicks until the next page has its data.
+    viewTransition: false,
+    // Tabs show their last rows while they refresh, instead of an empty table.
+    purgeCachedData: false,
+  },
+
   routeRules: {
     // No page of the app may be shown inside another site's frame, and browsers must not guess a response's type.
     '/**': { headers: { 'Content-Security-Policy': 'frame-ancestors \'none\'', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' } },

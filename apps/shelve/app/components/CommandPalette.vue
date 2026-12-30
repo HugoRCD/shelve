@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { CommandItem } from '@types'
-import { AnimatePresence, Motion } from 'motion-v'
 
 const isSearchActive = defineModel<boolean>({ required: true })
 const search = defineModel<string>('search', { required: true })
@@ -26,10 +25,6 @@ const {
     deactivateSubMenu()
   }
 })
-
-// Track animation direction
-const direction = ref(1) // 1 = forward, -1 = backward
-const isAnimating = ref(false)
 
 // Store the index to return to
 let savedMainMenuIndex = 0
@@ -61,18 +56,11 @@ const handleSubmenuAction = (item: CommandItem, index: number) => {
 
   // Reset selection in new submenu
   selectedIndex.value = 0
-
-  // Set animation direction
-  direction.value = 1
-  isAnimating.value = true
 }
 
 // Handle back action
 const handleBackAction = () => {
   if (subMenuState.active) {
-    direction.value = -1
-    isAnimating.value = true
-
     // Use our custom deactivate function
     customDeactivateSubmenu()
   }
@@ -160,7 +148,6 @@ watch(isSearchActive, (newValue) => {
   if (newValue) {
     scrollContainerRef.value?.scrollTo(0, 0)
     deactivateSubMenu()
-    isAnimating.value = false
     savedMainMenuIndex = 0
     selectedIndex.value = 0
   }
@@ -190,7 +177,7 @@ function playAction(item: CommandItem, index: number) {
     :modal="false"
     :dismissible="false"
     :ui="{
-      content: 'lit top-auto bottom-20 max-w-xl translate-y-0 divide-y-0 ring-0',
+      content: 'top-auto bottom-20 max-w-xl translate-y-0 divide-y-0',
     }"
   >
     <template #content>
@@ -212,79 +199,65 @@ function playAction(item: CommandItem, index: number) {
           </div>
 
           <div v-else>
-            <AnimatePresence mode="wait" class="outline-none" @after-leave="isAnimating = false">
-              <Motion
-                :key="subMenuState.active ? `submenu-${subMenuState.parentId}` : 'main-menu'"
-                :initial="isAnimating ? { x: direction * 30, opacity: 0 } : { x: 0, opacity: 1 }"
-                :animate="{ x: 0, opacity: 1 }"
-                :exit="{ x: -direction * 30, opacity: 0 }"
-                :transition="{
-                  type: 'tween',
-                  duration: 0.08
-                }"
-                class="w-full"
-              >
-                <div ref="scrollContainerRef" class="max-h-[400px] overflow-y-auto scroll-smooth">
-                  <div v-for="(group, groupIndex) in filteredCommandGroups" :key="group.id" class="group">
-                    <div class="flex items-center justify-between px-4 pt-3 pb-1">
-                      <span class="text-xs font-medium text-muted">
-                        {{ group.label }}
+            <div ref="scrollContainerRef" :key="subMenuState.active ? `submenu-${subMenuState.parentId}` : 'main-menu'" class="max-h-[400px] overflow-y-auto scroll-smooth">
+              <div v-for="(group, groupIndex) in filteredCommandGroups" :key="group.id" class="group">
+                <div class="flex items-center justify-between px-4 pt-3 pb-1">
+                  <span class="text-xs font-medium text-muted">
+                    {{ group.label }}
+                  </span>
+
+                  <!-- Back button for submenus -->
+                  <button
+                    v-if="group.backAction"
+                    class="text-xs text-muted flex items-center gap-1 hover:text-highlighted"
+                    @click="handleBackAction"
+                  >
+                    <UIcon name="lucide:arrow-left" class="size-3" />
+                    <span>Back</span>
+                  </button>
+                </div>
+
+                <div class="px-2 pb-1">
+                  <div
+                    v-for="(item, itemIndex) in group.items"
+                    :key="item.id"
+                    class="command-item"
+                    :class="{
+                      'active': item.active,
+                      'has-submenu': item.hasSubmenu,
+                      'selected': selectedIndex === getItemGlobalIndex(groupIndex, itemIndex)
+                    }"
+                    @click="playAction(item, getItemGlobalIndex(groupIndex, itemIndex))"
+                  >
+                    <div v-if="item.isAvatar" class="flex-shrink-0">
+                      <UAvatar :src="item.icon" size="2xs" :alt="item.label" />
+                    </div>
+                    <UIcon v-else :name="item.icon" class="mx-0.5 size-4 shrink-0 text-muted" />
+
+                    <div class="flex min-w-0 flex-1 items-baseline gap-2">
+                      <span class="truncate text-sm text-highlighted">
+                        {{ item.label }}
                       </span>
-
-                      <!-- Back button for submenus -->
-                      <button
-                        v-if="group.backAction"
-                        class="text-xs text-muted flex items-center gap-1 hover:text-highlighted"
-                        @click="handleBackAction"
-                      >
-                        <UIcon name="lucide:arrow-left" class="size-3" />
-                        <span>Back</span>
-                      </button>
+                      <span v-if="item.description" class="truncate text-xs text-dimmed max-sm:hidden">
+                        {{ item.description }}
+                      </span>
                     </div>
 
-                    <div class="px-2 pb-1">
-                      <div
-                        v-for="(item, itemIndex) in group.items"
-                        :key="item.id"
-                        class="command-item"
-                        :class="{
-                          'active': item.active,
-                          'has-submenu': item.hasSubmenu,
-                          'selected': selectedIndex === getItemGlobalIndex(groupIndex, itemIndex)
-                        }"
-                        @click="playAction(item, getItemGlobalIndex(groupIndex, itemIndex))"
-                      >
-                        <div v-if="item.isAvatar" class="flex-shrink-0">
-                          <UAvatar :src="item.icon" size="2xs" :alt="item.label" />
-                        </div>
-                        <UIcon v-else :name="item.icon" class="mx-0.5 size-4 shrink-0 text-muted" />
-
-                        <div class="flex min-w-0 flex-1 items-baseline gap-2">
-                          <span class="truncate text-sm text-highlighted">
-                            {{ item.label }}
-                          </span>
-                          <span v-if="item.description" class="truncate text-xs text-dimmed max-sm:hidden">
-                            {{ item.description }}
-                          </span>
-                        </div>
-
-                        <UIcon
-                          v-if="item.hasSubmenu"
-                          name="lucide:chevron-right"
-                          class="size-4 text-dimmed"
-                        />
-                        <UIcon
-                          v-else-if="item.active"
-                          name="lucide:check"
-                          class="size-4 text-highlighted"
-                        />
-                      </div>
-                    </div>
-                    <USeparator class="mt-1 group-last:hidden" />
+                    <UIcon
+                      v-if="item.hasSubmenu"
+                      name="lucide:chevron-right"
+                      class="size-4 text-dimmed"
+                    />
+                    <UIcon
+                      v-else-if="item.active"
+                      name="lucide:check"
+                      class="size-4 text-highlighted"
+                    />
                   </div>
                 </div>
-              </Motion>
-            </AnimatePresence>
+                <USeparator class="mt-1 group-last:hidden" />
+              </div>
+            </div>
           </div>
         </div>
 

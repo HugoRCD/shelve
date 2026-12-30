@@ -49,6 +49,6 @@ function onKeydown(event: KeyboardEvent) {
       <UIcon :name="entry.client.icon" class="size-3.5 shrink-0" />
       <span class="truncate">{{ entry.client.label }}</span>
     </span>
-    <DatePopover :date="entry.createdAt" label="When" class="shrink-0 text-xs! text-dimmed! md:w-20 md:text-right" />
+    <RelativeTime :date="entry.createdAt" label="When" class="shrink-0 text-xs! text-dimmed! md:w-20 md:text-right" />
   </div>
 </template>

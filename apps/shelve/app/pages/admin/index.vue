@@ -286,10 +286,10 @@ useSeoMeta({
         <span v-else class="text-dimmed">No</span>
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created" />
+        <RelativeTime :date="row.original.createdAt" label="Created" />
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Updated" />
+        <RelativeTime :date="row.original.updatedAt" label="Updated" />
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end">

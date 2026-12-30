@@ -40,7 +40,7 @@ useSeoMeta({ title: 'Audit logs' })
       @select="openDetail"
     />
 
-    <div class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+    <div v-if="logs.length" class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
       <p class="text-xs text-muted">
         Showing {{ logs.length }} of {{ total }} event{{ total === 1 ? '' : 's' }}
       </p>

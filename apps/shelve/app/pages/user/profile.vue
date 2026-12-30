@@ -40,7 +40,7 @@ async function deleteUser() {
     method: 'DELETE',
   })
   await clear()
-  await useRouter().push('/login')
+  await navigateTo('/login', { external: true })
 }
 
 const overlay = useOverlay()

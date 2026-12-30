@@ -232,17 +232,3 @@ const links = computed(() => [
     </UModal>
   </div>
 </template>
-
-<style scoped>
-.logo {
-  view-transition-name: project-logo;
-}
-
-h3 {
-  view-transition-name: project-name;
-}
-
-p {
-  view-transition-name: project-description;
-}
-</style>

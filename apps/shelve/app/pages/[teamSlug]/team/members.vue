@@ -11,7 +11,7 @@ const { updateMember, removeMember, fetchPendingInvitations, cancelInvitation } 
 const currentTeam = useTeam()
 const teamRole = useTeamRole()
 
-const pendingInvitations = ref<TeamInvitation[]>([])
+const pendingInvitations = useState<TeamInvitation[]>(`invitations-${currentTeam.value.slug}`, () => [])
 const loadingInvitations = ref(false)
 const cancellingInvitation = ref<number | null>(null)
 
@@ -236,7 +236,7 @@ definePageMeta({
         <UBadge :label="capitalize(row.original.role)" variant="subtle" />
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Joined" />
+        <RelativeTime :date="row.original.createdAt" label="Joined" />
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end">

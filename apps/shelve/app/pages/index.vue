@@ -1,51 +1,33 @@
 <script setup lang="ts">
-import type { Team } from '@types'
-
 definePageMeta({
   layout: 'auth',
-  middleware: ['auth', 'onboarding'],
-})
-
-const teams = useTeams()
-const navLoading = ref(false)
-const { user } = useAuth()
-const defaultTeamSlug = useCookie<string>('defaultTeamSlug')
-
-const router = useRouter()
-
-const {
-  loading,
-  fetchTeams,
-  selectTeam,
-} = useTeamsService()
-
-const fetchError = ref(false)
-
-onMounted(async () => {
-  try {
-    await fetchTeams()
-    if (teams.value && teams.value.length === 1) {
+  middleware: [
+    'auth', 'onboarding', async () => {
+      const teams = useTeams()
+      if (!teams.value.length) await useTeamsService().fetchTeams()
       const [team] = teams.value
-      if (team) {
-        defaultTeamSlug.value = team.slug
-        await router.push(`/${team.slug}`)
+      // Nothing to choose.
+      if (team && teams.value.length === 1) {
+        useCookie('defaultTeamSlug').value = team.slug
+        return navigateTo(`/${team.slug}`)
       }
     }
-  } catch (error) {
-    console.error('Failed to fetch teams:', error)
-    fetchError.value = true
-  }
+  ],
 })
 
-const active = ref()
+const { user } = useAuth()
+const defaultTeamSlug = useCookie<string>('defaultTeamSlug')
+const { teams, fetchTeams } = useTeamsService()
 
-async function navigateToTeam(team: Team) {
-  active.value = team.id
-  navLoading.value = true
-  await new Promise((resolve) => setTimeout(resolve, 100))
-  defaultTeamSlug.value = team.slug
-  await selectTeam(team)
+// This page stays up while the team loads.
+const { currentRoute } = useRouter()
+const opening = computed(() => currentRoute.value.params.teamSlug)
+
+const fetchError = ref(false)
+async function refresh() {
+  fetchError.value = !await fetchTeams()
 }
+onMounted(refresh)
 
 useSeoMeta({
   title: () => `Home - ${user.value?.username}`,
@@ -59,40 +41,29 @@ useSeoMeta({
       Signed in as {{ user?.username }}
     </template>
 
-    <div v-if="loading" class="divide-y divide-default">
-      <div v-for="i in 2" :key="i" class="flex items-center gap-3 px-5 py-4">
-        <USkeleton class="size-9 rounded-md" />
-        <div class="flex flex-col gap-2">
-          <USkeleton class="h-3 w-40" />
-          <USkeleton class="h-3 w-16" />
-        </div>
-      </div>
-    </div>
-    <div v-else-if="teams?.length" class="divide-y divide-default">
-      <button
+    <div v-if="teams.length" class="divide-y divide-default">
+      <NuxtLink
         v-for="team in teams"
         :key="team.id"
-        type="button"
-        class="group flex w-full cursor-pointer items-center gap-3 px-5 py-4 text-left outline-inverted/40 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2"
-        @click="navigateToTeam(team)"
+        :to="`/${team.slug}`"
+        class="group flex items-center gap-3 px-5 py-4 outline-inverted/40 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2"
+        :class="{ 'pointer-events-none': opening, 'bg-muted': opening === team.slug }"
+        @click="defaultTeamSlug = team.slug"
       >
         <UAvatar :src="team.logo" :alt="team.name" size="lg" class="rounded-md ring ring-default" />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-sm font-medium text-highlighted">{{ team.name }}</span>
           <span class="block truncate text-sm text-muted">{{ team.slug }}</span>
         </span>
-        <UIcon
-          :name="navLoading && active === team.id ? 'lucide:loader-circle' : 'lucide:arrow-right'"
-          class="size-4 shrink-0 text-muted transition group-hover:text-highlighted"
-          :class="{ 'animate-spin': navLoading && active === team.id }"
-        />
-      </button>
+        <UIcon v-if="opening === team.slug" name="lucide:loader-circle" class="size-4 shrink-0 animate-spin text-muted" />
+        <UIcon v-else name="lucide:chevron-right" class="size-4 shrink-0 text-dimmed group-hover:text-highlighted" />
+      </NuxtLink>
     </div>
     <div v-else class="flex flex-col items-center gap-4 p-8 text-center">
       <p class="text-sm text-muted">
         {{ fetchError ? 'Your teams could not be loaded.' : 'You don\'t have a team yet.' }}
       </p>
-      <UButton v-if="fetchError" variant="outline" label="Retry" @click="fetchTeams()" />
+      <UButton v-if="fetchError" variant="outline" label="Retry" @click="refresh" />
       <UButton v-else to="/onboarding" label="Create your first team" />
     </div>
 

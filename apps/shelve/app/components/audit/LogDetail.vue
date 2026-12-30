@@ -98,7 +98,7 @@ watch(() => props.entry?.id, () => {
                 When
               </dt>
               <dd class="text-right">
-                <DatePopover :date="entry.createdAt" label="When" />
+                <RelativeTime :date="entry.createdAt" label="When" />
               </dd>
             </div>
             <div v-if="entry.ip" class="flex justify-between gap-4">

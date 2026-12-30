@@ -102,7 +102,7 @@ function loginWithRedirect(provider: string) {
 async function logoutAndRedirect() {
   await useAuth().clear()
   const redirect = `/invite/${token}`
-  await navigateTo(`/login?redirect=${encodeURIComponent(redirect)}`)
+  await navigateTo(`/login?redirect=${encodeURIComponent(redirect)}`, { external: true })
 }
 
 useSeoMeta({

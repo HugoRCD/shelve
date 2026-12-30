@@ -1,9 +1,11 @@
-import type { Environment } from '@types'
+import { type Environment, type Team, TeamRole } from '@types'
 
 export function useEnvironmentsService() {
   const route = useRoute()
   const environments = useEnvironments()
-  const team = useTeam()
+  const { user } = useAuth()
+  /** The names an admin still has to mark as production or not. */
+  const unreviewed = useState<string[]>('unreviewed-environments', () => [])
   const loading = ref(false)
   const createLoading = ref(false)
   const updateLoading = ref(false)
@@ -18,6 +20,14 @@ export function useEnvironmentsService() {
       toast.error('Failed to fetch environments')
     }
     loading.value = false
+  }
+
+  async function fetchUnreviewed({ slug, members }: Team) {
+    // The team role itself: `useTeamRole()` treats platform admins as owners, but the route doesn't.
+    const role = members.find(({ userId }) => userId === user.value?.id)?.role
+    unreviewed.value = hasAccess(role, TeamRole.ADMIN)
+      ? await $fetch<string[]>(`/api/teams/${slug}/production-review`).catch(() => [])
+      : []
   }
 
   async function createEnvironment(name: string, isProduction: boolean) {
@@ -68,11 +78,13 @@ export function useEnvironmentsService() {
 
   return {
     environments,
+    unreviewed,
     loading,
     createLoading,
     updateLoading,
     deleteLoading,
     fetchEnvironments,
+    fetchUnreviewed,
     createEnvironment,
     updateEnvironment,
     deleteEnvironment,

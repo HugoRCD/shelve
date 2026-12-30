@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import { Motion } from 'motion-v'
 
 type SectionProps = {
   title: string
@@ -29,13 +28,7 @@ onMounted(() => header.value?.querySelector('[role=tab][data-state=active]')?.sc
     <header ref="header" class="panel relative z-1 border-t-0 px-(--app-gutter)">
       <FrameCrosses />
       <div class="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4 py-5" :class="{ 'pb-2': $slots.tabs }">
-        <Motion
-          :key="title"
-          :initial="{ opacity: 0, x: -8 }"
-          :animate="{ opacity: 1, x: 0 }"
-          :transition="{ duration: 0.25, ease: 'easeOut' }"
-          class="flex min-w-0 flex-1 basis-72 items-center gap-3.5"
-        >
+        <div class="flex min-w-0 flex-1 basis-44 items-center gap-3.5">
           <NuxtImg v-if="image" :src="image" alt="" class="size-10 shrink-0 rounded-md object-cover ring ring-default" format="webp" />
           <div class="min-w-0">
             <h1 class="truncate text-xl/7 font-medium tracking-tight text-highlighted italic">
@@ -45,7 +38,7 @@ onMounted(() => header.value?.querySelector('[role=tab][data-state=active]')?.sc
               {{ description }}
             </p>
           </div>
-        </Motion>
+        </div>
         <!-- The pages under the tabs send their actions here. -->
         <div id="page-actions" class="flex shrink-0 items-center gap-2">
           <slot name="actions" />

@@ -8,7 +8,6 @@ defineProps<{
 
 <template>
   <div class="my-auto flex w-full flex-col items-center px-4 py-16">
-    <div aria-hidden="true" class="pointer-events-none absolute -top-40 left-1/2 -z-10 h-80 w-160 max-w-full -translate-x-1/2 rounded-full bg-inverted/10 blur-[120px] not-dark:hidden" />
     <header class="flex max-w-md flex-col items-center text-center">
       <Logo :text="false" size="size-9" />
       <h1 class="mt-5 text-2xl/8 font-medium tracking-tight text-highlighted italic text-balance">

@@ -220,10 +220,11 @@ const isVariableSelected = (variable: Variable) => {
 
     <VariableCreate v-if="creating && environments?.length" :environments @close="creating = false" />
 
-    <div v-if="loading" class="divide-y divide-default panel">
-      <div v-for="i in 5" :key="i" class="flex flex-col gap-2 px-4 py-3">
-        <USkeleton class="h-4 w-48" />
-        <USkeleton class="h-3 w-72" />
+    <!-- Only the first time: a refresh keeps the rows, and the form open in one of them. -->
+    <div v-if="loading && !variables" class="panel divide-y divide-default">
+      <div class="h-9 bg-muted" />
+      <div v-for="i in 5" :key="i" class="flex h-11 items-center px-(--app-gutter)">
+        <USkeleton class="h-3 w-48" />
       </div>
     </div>
     <template v-else>
@@ -291,6 +292,6 @@ const isVariableSelected = (variable: Variable) => {
       </div>
     </template>
 
-    <VariableInherited :team-slug="(route.params.teamSlug as string)" :project-id="Number(projectId)" :variables="variables ?? []" />
+    <VariableInherited v-if="variables" :team-slug="(route.params.teamSlug as string)" :project-id="Number(projectId)" :variables />
   </div>
 </template>

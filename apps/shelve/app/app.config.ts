@@ -1,5 +1,5 @@
 const overlay = 'rounded-lg shadow-(--app-shadow-overlay)'
-const field = 'bg-(--app-field) shadow-(--app-shadow-control) focus-visible:ring-inverted/50'
+const field = 'bg-(--app-field) shadow-(--app-shadow-control) focus-visible:ring-inverted/70 focus-visible:outline-0'
 // A tinted box makes every notice shout. The icon carries the color, and the text stays readable.
 const quietAlert = {
   root: 'bg-default ring ring-default [--tw-ring-inset:initial]! shadow-(--app-shadow-card)',
