@@ -5,10 +5,7 @@ import type { TableColumn } from '@nuxt/ui'
 import { AuthType, Role, type User } from '@types'
 import { ConfirmModal } from '#components'
 
-const { data: users, status, refresh } = useFetch<User[]>('/api/admin/users', {
-  method: 'GET',
-  watch: false,
-})
+const { data: users, status, refresh } = useListFetch<User>('/api/admin/users')
 
 async function deleteCache() {
   try {

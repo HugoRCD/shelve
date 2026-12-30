@@ -4,7 +4,8 @@ definePageMeta({
   middleware: [
     'auth', 'onboarding', async () => {
       const teams = useTeams()
-      if (!teams.value.length) await useTeamsService().fetchTeams()
+      // A single team opens by itself, so check it is still there.
+      if (teams.value.length < 2) await useTeamsService().fetchTeams()
       const [team] = teams.value
       // Nothing to choose.
       if (team && teams.value.length === 1) {

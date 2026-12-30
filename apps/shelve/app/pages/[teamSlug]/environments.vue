@@ -42,6 +42,7 @@ const {
 const envService = useEnvironmentsService()
 const { updateLoading } = envService
 
+const { projects, fetchProjects } = useProjectsService()
 const team = useTeam()
 const refresh = () => Promise.all([fetchEnvironments(), fetchUnreviewed(team.value)])
 
@@ -56,7 +57,11 @@ async function create() {
 async function updateEnv(env: Environment, close: () => void) {
   await envService.updateEnvironment(env)
   close()
-  await refresh()
+  // A rename also changes the projects' protected environments. Saving a project with the old ones would undo it.
+  const refreshProjects = fetchProjects().catch(() => {
+    projects.value = undefined!
+  })
+  await Promise.all([refresh(), refreshProjects])
 }
 
 async function deleteEnv(env: Environment) {

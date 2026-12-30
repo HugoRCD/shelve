@@ -19,9 +19,9 @@ const columns: TableColumn<TeamSecret>[] = [
   { accessorKey: 'actions', header: '' },
 ]
 
-const { data: secrets, status, refresh } = useFetch<TeamSecret[]>(`/api/teams/${teamSlug}/secrets`, { default: () => [] })
-const { data: projects } = useFetch<Project[]>(`/api/teams/${teamSlug}/projects`, { default: () => [] })
-const { data: environments } = useFetch<Environment[]>(`/api/teams/${teamSlug}/environments`, { default: () => [] })
+const { data: secrets, status, refresh } = useListFetch<TeamSecret>(`/api/teams/${teamSlug}/secrets`)
+const { data: projects } = useListFetch<Project>(`/api/teams/${teamSlug}/projects`)
+const { data: environments } = useListFetch<Environment>(`/api/teams/${teamSlug}/environments`)
 
 const names = (list: { id: number; name: string }[], ids: number[]) => list.filter(({ id }) => ids.includes(id)).map(({ name }) => name)
 

@@ -10,7 +10,7 @@ const columns: TableColumn<PersonalSecret>[] = [
   { accessorKey: 'actions', header: '' },
 ]
 
-const { data: secrets, status, refresh } = useFetch<PersonalSecret[]>('/api/user/secrets', { default: () => [] })
+const { data: secrets, status, refresh } = useListFetch<PersonalSecret>('/api/user/secrets')
 
 const overlay = useOverlay()
 const form = overlay.create(SecretPersonalForm)

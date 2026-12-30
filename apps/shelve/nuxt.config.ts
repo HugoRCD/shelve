@@ -17,7 +17,7 @@ export default defineNuxtConfig({
   experimental: {
     // The browser neither paints nor takes clicks until the next page has its data.
     viewTransition: false,
-    // Tabs show their last rows while they refresh, instead of an empty table.
+    // `useListFetch` shows a tab's last rows while they refresh, instead of an empty table.
     purgeCachedData: false,
   },
 

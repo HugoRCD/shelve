@@ -8,8 +8,9 @@ const { project } = defineProps<{
 const route = useRoute()
 const teamSlug = route.params.teamSlug as string
 
-// `owner/name`, or nothing when the repository is hosted elsewhere.
-const repository = computed(() => project.repository?.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/)?.[1])
+// `owner/name` on GitHub.
+const githubRepository = computed(() => project.repository?.match(/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/)?.[1])
+const repository = computed(() => githubRepository.value ?? project.repository?.replace(/^https?:\/\//, ''))
 </script>
 
 <template>
@@ -28,7 +29,7 @@ const repository = computed(() => project.repository?.match(/github\.com\/([^/]+
     <span class="flex h-11 items-center justify-between gap-4 border-t border-default px-5 text-muted">
       <span class="flex min-w-0 items-center gap-2">
         <template v-if="repository">
-          <UIcon name="simple-icons:github" class="size-3.5 shrink-0" />
+          <UIcon :name="githubRepository ? 'simple-icons:github' : 'lucide:git-branch'" class="size-3.5 shrink-0" />
           <span class="truncate">{{ repository }}</span>
         </template>
         <span v-else class="text-dimmed">No repository</span>
