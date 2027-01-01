@@ -74,94 +74,49 @@ function reset() {
 </script>
 
 <template>
-  <PageSection
-    title="Create a new project"
-    description="Let's set up your new project. Fill in the details below to get started."
-  >
-    <UForm
-      id="createForm"
-      :state
-      :schema="createProjectSchema"
-      class="flex flex-col gap-6"
-      @submit="onSubmit"
-    >
-      <div class="grid gap-6 md:grid-cols-2">
-        <div class="flex flex-col gap-6">
-          <UFormField name="name" label="Project name" required>
-            <UInput v-model="state.name" class="w-full" />
-          </UFormField>
-          <UFormField name="description" label="Description">
-            <UTextarea v-model="state.description" class="w-full" autoresize />
-          </UFormField>
-        </div>
-
-        <div class="flex flex-col items-center gap-4">
-          <UFormField name="logo" label="Project Logo" class="w-full">
-            <UInput v-model="state.logo" class="w-full" />
-          </UFormField>
-          <UAvatar :src="state.logo" size="3xl" :alt="state.name" />
-        </div>
-      </div>
-
-      <USeparator />
-
-      <div class="flex flex-col gap-6">
-        <div>
-          <h3 class="font-semibold">
-            Quick Links
-          </h3>
-          <p class="text-pretty text-xs text-muted">
-            Add quick links to your project repository, homepage, etc...
-          </p>
-        </div>
-        <div class="grid gap-6 md:grid-cols-2">
-          <UFormField
-            name="repository"
-            label="Repository"
-            help="Add a link to your project repository to enable GitHub integration."
-            :ui="{ help: 'text-xs' }"
-          >
-            <div class="flex items-center gap-1">
-              <UInput v-model="state.repository" class="w-full" />
-              <ProjectRepoSelector v-model="state.repository" />
-            </div>
-          </UFormField>
-          <UFormField name="homepage" label="Homepage">
-            <UInput v-model="state.homepage" class="w-full" />
-          </UFormField>
-          <UFormField name="projectManager" label="Project Manager">
-            <UInput v-model="state.projectManager" class="w-full" />
-          </UFormField>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-between pt-6">
-        <UButton variant="ghost" @click="importProject">
-          Import project from JSON
-        </UButton>
-        <div class="flex gap-4">
-          <UButton variant="ghost" @click="reset">
-            Reset
-          </UButton>
-          <UButton
-            type="submit"
-            loading-auto
-            trailing
-            form="createForm"
-            label="Create Project"
-          />
-        </div>
-      </div>
-    </UForm>
+  <PageSection title="New project" description="Only the name is required. You can change everything later.">
     <template #actions>
+      <UButton size="sm" variant="outline" icon="lucide:file-up" label="Import JSON" @click="importProject" />
       <ProjectRepoSelector v-model:full-repo="repoToImport">
-        <CustomButton
-          label="Import from GitHub"
-          icon="i-simple-icons-github"
-          variant="ghost"
-          size="sm"
-        />
+        <UButton size="sm" variant="outline" icon="simple-icons:github" label="Import from GitHub" />
       </ProjectRepoSelector>
     </template>
+
+    <UForm :state :schema="createProjectSchema" class="flex flex-col" @submit="onSubmit">
+      <SettingsCard title="Details" description="How the project appears to your team.">
+        <UFormField name="name" label="Name" required>
+          <UInput v-model="state.name" class="w-full" autofocus />
+        </UFormField>
+        <UFormField name="description" label="Description">
+          <UTextarea v-model="state.description" class="w-full" :rows="2" autoresize />
+        </UFormField>
+        <UFormField name="logo" label="Logo" help="The address of an image.">
+          <div class="flex items-center gap-2">
+            <UAvatar :src="state.logo" :alt="state.name" icon="lucide:image" class="rounded-md ring ring-default" />
+            <UInput v-model="state.logo" class="w-full" />
+          </div>
+        </UFormField>
+      </SettingsCard>
+
+      <SettingsCard title="Quick links" description="Shown at the top of the project. The repository also enables GitHub sync.">
+        <UFormField name="repository" label="Repository">
+          <div class="flex items-center gap-2">
+            <UInput v-model="state.repository" placeholder="https://github.com/acme/app" class="w-full" />
+            <ProjectRepoSelector v-model="state.repository" />
+          </div>
+        </UFormField>
+        <UFormField name="projectManager" label="Project manager">
+          <UInput v-model="state.projectManager" placeholder="https://linear.app/acme" class="w-full" />
+        </UFormField>
+        <UFormField name="homepage" label="Homepage">
+          <UInput v-model="state.homepage" placeholder="https://acme.com" class="w-full" />
+        </UFormField>
+      </SettingsCard>
+
+      <div class="flex justify-end gap-2 py-5">
+        <UButton variant="ghost" label="Reset" @click="reset" />
+        <UButton type="submit" loading-auto label="Create project" />
+      </div>
+    </UForm>
   </PageSection>
-</template> 
+</template>

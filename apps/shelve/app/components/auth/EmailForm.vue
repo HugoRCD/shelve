@@ -42,13 +42,10 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       <UInput
         v-model="state.email"
         type="email"
-        placeholder="Enter your email address"
+        placeholder="you@example.com"
         size="lg"
         :disabled="loading"
-        :ui="{
-          root: 'w-full',
-          base: 'rounded-none w-full'
-        }"
+        class="w-full"
       />
     </UFormField>
 
@@ -58,7 +55,6 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       :disabled="loading"
       size="lg"
       block
-      class="rounded-none"
       label="Send verification code"
     />
   </UForm>

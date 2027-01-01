@@ -1,23 +1,44 @@
 <script setup lang="ts">
 import { Role } from '@types'
-import { Motion, LayoutGroup } from 'motion-v'
 import CommandPalette from '~/components/CommandPalette.vue'
 
-const route = useRoute()
-const teamSlug = computed(() => route.params.teamSlug as string)
+// The page being opened: `useRoute()` waits until it has its data, and the pill should answer the click.
+const { currentRoute: route } = useRouter()
 const { user } = useAuth()
+const defaultTeamSlug = useCookie<string>('defaultTeamSlug', { watch: true })
 
-const defaultTeamSlug = useCookie<string>('defaultTeamSlug', {
-  watch: true,
-})
+// Profile and settings are in the account menu.
+const groups = computed(() => [
+  getNavigation('team', (route.value.params.teamSlug as string) || defaultTeamSlug.value),
+  getNavigation('user').filter(({ to }) => !['/user/profile', '/user/settings'].includes(to)),
+  user.value?.role === Role.ADMIN ? getNavigation('admin') : [],
+].filter(group => group.length))
 
-const allNavigations = computed(() => {
-  const team = getNavigation('team', teamSlug.value || defaultTeamSlug.value)
-  const userNav = getNavigation('user')
-  const admin = user.value?.role === Role.ADMIN ? getNavigation('admin') : []
+// The longest match, so `/acme/team/secrets` belongs to Team and not to `/acme`.
+const current = computed(() => groups.value.flat()
+  .filter(({ to }) => route.value.path === to || route.value.path.startsWith(`${to}/`))
+  .sort((a, b) => b.to.length - a.to.length)[0])
 
-  return [...team, ...userNav, ...admin]
-})
+// The pill slides to where the current page's item ends up. The items' `dock-grow` parts open and close over the same time
+// and curve, so its final place is the item's place now, minus the parts that are closing before it.
+const nav = useTemplateRef('nav')
+const pill = ref<{ left: string; width: string }>()
+async function placePill() {
+  await nextTick()
+  const item = nav.value?.querySelector<HTMLElement>('[aria-current=page]')
+  if (!item) return
+  const parts = [...nav.value!.querySelectorAll<HTMLElement>('.dock-grow')]
+  const own = parts.filter(part => item.contains(part))
+  const width = (elements: HTMLElement[]) => elements.reduce((sum, { offsetWidth }) => sum + offsetWidth, 0)
+  const opened = own.reduce((sum, part) => sum + part.firstElementChild!.scrollWidth, 0)
+  pill.value = {
+    left: `${item.offsetLeft - width(parts.slice(0, parts.indexOf(own[0]!)))}px`,
+    width: `${item.offsetWidth - width(own) + opened}px`
+  }
+}
+watch(current, placePill, { flush: 'post' })
+// Also when the font loads or the screen gets wide enough for labels.
+useResizeObserver(nav, placePill)
 
 const isSearchActive = ref(false)
 const searchQuery = ref('')
@@ -72,72 +93,52 @@ defineShortcuts({
 </script>
 
 <template>
-  <div class="navbar-wrapper flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-    <LayoutGroup>
-      <Motion :layout="true" class="outline-none">
-        <BgHighlight rounded="full" class="hover:scale-105 cursor-pointer" @click="toggleSearch">
-          <UTooltip :text="isSearchActive ? 'Close Search' : 'Search'" :content="{ side: 'top' }">
-            <div class="navbar">
-              <div class="nav-item p-0.5!">
-                <UIcon :name="isSearchActive ? 'lucide:x' : 'lucide:search'" class="text-lg" />
-              </div>
-            </div>
-          </UTooltip>
-        </BgHighlight>
-      </Motion>
-
-      <Motion
-        :layout="true"
-        :initial="{ borderRadius: '9999px' }"
-        :transition="{ type: 'spring', stiffness: 300, damping: 30 }"
+  <div class="fixed bottom-5 left-1/2 z-50 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2.5">
+    <UTooltip :text="isSearchActive ? 'Close search' : 'Search'" :kbds="['meta', 'K']" :content="{ side: 'top' }">
+      <button
+        type="button"
+        class="lit flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted shadow-(--app-shadow-overlay) outline-inverted/40 transition-colors hover:text-highlighted focus-visible:outline-2"
+        :aria-label="isSearchActive ? 'Close search' : 'Search'"
+        @click="toggleSearch"
       >
-        <BgHighlight rounded="full" class="mobile-navbar-highlight">
-          <Motion :layout="true" class="navbar mobile-navbar no-scrollbar">
-            <Motion
-              v-if="isSearchActive"
-              :layout="true"
-              class="search-container"
-              :initial="{ opacity: 0 }"
-              :animate="{ opacity: 1 }"
-              :exit="{ opacity: 0 }"
-              :transition="{ duration: 0.2 }"
-            >
-              <UIcon :name="loading ? 'lucide:loader' : 'lucide:search'" class="icon mr-2" :class="loading ? 'animate-spin' : ''" />
-              <input
-                id="search-input"
-                v-model="searchQuery"
-                autocomplete="off"
-                type="text"
-                placeholder="Search..."
-                class="bg-transparent border-none outline-none size-full text-highlighted placeholder:text-muted"
-              >
-            </Motion>
+        <UIcon :name="isSearchActive ? 'lucide:x' : 'lucide:search'" class="size-4.5" />
+      </button>
+    </UTooltip>
 
-            <Motion v-else :layout="true" class="nav-items-scrollable">
-              <Motion
-                v-for="nav in allNavigations"
-                :key="nav.to"
-                :layout="true"
-                :initial="{ scale: 0.9, opacity: 0 }"
-                :animate="{ scale: 1, opacity: 1 }"
-                :transition="{ type: 'spring', stiffness: 500, damping: 30 }"
-                class="flex-shrink-0"
-              >
-                <ULink v-bind="nav">
-                  <UTooltip :text="nav.name" :content="{ side: 'top' }">
-                    <div class="highlight-wrapper rounded-full" :data-active="nav.to === route.path">
-                      <div class="nav-item" :data-active="nav.to === route.path">
-                        <UIcon :name="nav.icon" class="icon" />
-                      </div>
-                    </div>
-                  </UTooltip>
-                </ULink>
-              </Motion>
-            </Motion>
-          </Motion>
-        </BgHighlight>
-      </Motion>
-    </LayoutGroup>
+    <div class="lit no-scrollbar flex h-12 min-w-0 items-center overflow-x-auto rounded-full px-1.5 shadow-(--app-shadow-overlay)">
+      <label v-if="isSearchActive" class="flex h-9 w-72 items-center gap-2 px-3 sm:w-96">
+        <input
+          id="search-input"
+          v-model="searchQuery"
+          autocomplete="off"
+          type="text"
+          placeholder="Search teams, projects and pages…"
+          aria-label="Search teams, projects and pages"
+          class="size-full bg-transparent text-sm text-highlighted outline-none placeholder:text-dimmed"
+        >
+        <UIcon v-if="loading" name="lucide:loader-circle" class="size-4 shrink-0 animate-spin text-muted" />
+      </label>
+
+      <nav v-else ref="nav" aria-label="Main" class="relative flex items-center gap-0.5">
+        <span v-if="pill" aria-hidden="true" class="dock-pill" :class="{ 'opacity-0': !current }" :style="pill" />
+        <template v-for="(group, index) in groups" :key="index">
+          <span v-if="index" aria-hidden="true" class="mx-0.5 h-4 w-px sm:mx-1.5 shrink-0 -skew-x-[40deg] bg-(--ui-border-accented)" />
+          <UTooltip
+            v-for="{ name, to, icon } in group"
+            :key="to"
+            :text="name"
+            :disabled="to === current?.to"
+            :content="{ side: 'top' }"
+          >
+            <NuxtLink :to class="dock-item" :aria-label="name" :aria-current="to === current?.to ? 'page' : undefined">
+              <span class="dock-grow"><span class="min-w-0 overflow-hidden"><span class="block w-1.25" /></span></span>
+              <UIcon :name="icon" class="size-4.5 shrink-0" />
+              <span class="dock-grow"><span class="min-w-0 overflow-hidden"><span class="pr-1.25 pl-2">{{ name }}</span></span></span>
+            </NuxtLink>
+          </UTooltip>
+        </template>
+      </nav>
+    </div>
 
     <CommandPalette v-if="isSearchActive" v-model="isSearchActive" v-model:search="searchQuery" v-model:selected-index="selectedTeamIndex" />
   </div>
@@ -146,51 +147,31 @@ defineShortcuts({
 <style scoped>
 @reference '../../assets/css/index.css';
 
-.navbar-wrapper {
-  @apply fixed z-[99] bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 will-change-auto;
-  @apply max-w-[92vw] sm:max-w-[95vw];
+.dock-item {
+  @apply relative flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center rounded-full px-1.75 text-muted sm:h-9 sm:min-w-9 sm:px-2.25;
+  @apply outline-inverted/40 transition-colors hover:text-highlighted focus-visible:outline-2 focus-visible:-outline-offset-2;
+  @apply not-aria-[current=page]:hover:bg-inverted/7 aria-[current=page]:text-highlighted;
 }
 
-.mobile-navbar-highlight {
-  @apply w-full;
+.dock-pill,
+.dock-grow {
+  transition-duration: 280ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-.mobile-navbar {
-  @apply flex items-center gap-1 sm:gap-2 rounded-full p-2;
-  @apply w-auto min-w-full flex-nowrap overflow-x-auto;
+.dock-pill {
+  @apply lit absolute inset-y-0 rounded-full shadow-md;
+  transition-property: left, width, opacity;
 }
 
-.nav-items-scrollable {
-  @apply flex items-center flex-nowrap min-w-fit gap-2;
+.dock-grow {
+  @apply grid text-sm font-medium whitespace-nowrap opacity-0 max-sm:hidden;
+  grid-template-columns: 0fr;
+  transition-property: grid-template-columns, opacity;
 }
 
-.navbar {
-  @apply backdrop-blur-lg flex items-center gap-1 sm:gap-2 rounded-full p-2;
-  box-shadow: 0 7px 20px 12px rgb(65 65 65 / 10%);
-}
-
-.dark .navbar {
-  box-shadow: 0 7px 20px 9px rgb(0 0 0 / 18%);
-}
-
-.search-container {
-  @apply flex items-center size-full p-1 w-[320px] sm:w-[400px];
-}
-
-.nav-item {
-  @apply rounded-full p-2 flex items-center justify-center;
-  @apply data-[active=true]:bg-accented data-[active=true]:shadow-xl bg-transparent;
-  @apply data-[active=false]:hover:inset-shadow-[2px_2px_2px_rgba(0,0,0,0.2)];
-}
-
-.dark {
-  .nav-item {
-    @apply data-[active=false]:hover:bg-muted hover:shadow-md;
-    @apply data-[active=false]:hover:inset-shadow-[2px_2px_5px_rgba(0,0,0,0.4),-2px_-2px_2px_rgba(255,255,255,0.08)];
-  }
-}
-
-.icon {
-  @apply text-lg sm:text-xl text-highlighted;
+.dock-item[aria-current=page] .dock-grow {
+  @apply opacity-100;
+  grid-template-columns: 1fr;
 }
 </style>

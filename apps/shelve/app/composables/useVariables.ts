@@ -72,11 +72,14 @@ export function useVariablesService() {
       })
       toast.success('Variable updated successfully')
       await fetchVariables()
+      return true
     } catch (error) {
       console.error(error)
       toast.error('Failed to update variable')
+      return false
+    } finally {
+      updateLoading.value = false
     }
-    updateLoading.value = false
   }
 
   async function deleteVariable(id: number, showToast: boolean = true) {

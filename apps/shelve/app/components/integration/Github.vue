@@ -68,23 +68,23 @@ function handleConnect() {
   <div v-if="!isConnected" class="flex flex-col text-center items-center justify-center gap-6 my-4 max-w-md mx-auto">
     <div class="space-y-2 text-left">
       <div class="flex items-center gap-2 text-sm">
-        <UIcon name="lucide:zap" class="size-4 text-primary flex-shrink-0" />
+        <UIcon name="lucide:zap" class="size-4 shrink-0 text-muted" />
         <span class="text-muted">Automatically sync secrets to GitHub</span>
       </div>
       <div class="flex items-center gap-2 text-sm">
-        <UIcon name="lucide:shield-check" class="size-4 text-primary flex-shrink-0" />
+        <UIcon name="lucide:shield-check" class="size-4 shrink-0 text-muted" />
         <span class="text-muted">Secure repository access management</span>
       </div>
       <div class="flex items-center gap-2 text-sm">
-        <UIcon name="lucide:refresh-cw" class="size-4 text-primary flex-shrink-0" />
+        <UIcon name="lucide:refresh-cw" class="size-4 shrink-0 text-muted" />
         <span class="text-muted">Keep CI/CD pipelines up to date</span>
       </div>
     </div>
     
-    <CustomButton
+    <UButton
       type="submit"
       size="sm"
-      class="group rounded-none"
+      class="group"
       icon="simple-icons:github"
       trailing-icon="lucide:arrow-right"
       label="Connect GitHub"
@@ -97,7 +97,7 @@ function handleConnect() {
   </div>
 
   <div v-else class="space-y-4">
-    <div class="bg-success/10 border border-success/20 rounded-lg p-3">
+    <div class="rounded-lg bg-muted p-3 ring ring-default">
       <div class="flex items-center gap-3">
         <div class="flex-shrink-0">
           <UAvatar
@@ -110,7 +110,7 @@ function handleConnect() {
         </div>
         <div>
           <p class="text-sm font-medium text-highlighted">
-            GitHub Connected
+            GitHub connected
           </p>
           <p class="text-xs text-muted">
             Ready to sync secrets with your repositories
@@ -120,11 +120,11 @@ function handleConnect() {
     </div>
 
     <div v-if="apps?.length" class="space-y-2">
-      <h4 class="text-xs font-medium text-muted uppercase tracking-wide">
-        Connected App
+      <h4 class="text-sm font-medium text-highlighted">
+        Connected app
       </h4>
       
-      <div v-for="app in apps" :key="app.id" class="bg-muted/50 border border-default/50 rounded-lg p-3">
+      <div v-for="app in apps" :key="app.id" class="rounded-lg bg-muted p-3 ring ring-default">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             <UAvatar
@@ -139,7 +139,7 @@ function handleConnect() {
                 {{ appName }}
               </p>
               <p class="text-xs text-muted">
-                GitHub Application
+                GitHub app
               </p>
             </div>
           </div>

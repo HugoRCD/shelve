@@ -135,10 +135,10 @@ async function deny() {
       :class="missing.length ? 'grid border-b border-default md:grid-cols-2 md:gap-16' : 'flex flex-col sm:py-8'"
     >
       <div class="min-w-0 space-y-1">
-        <h2 class="text-sm font-medium">
+        <h2 class="text-sm text-muted">
           Agent
         </h2>
-        <p class="break-words text-lg font-medium text-highlighted">
+        <p class="break-words text-base font-medium text-highlighted">
           {{ request.name }}
         </p>
         <p v-if="request.identity" class="text-sm text-muted">
@@ -165,7 +165,7 @@ async function deny() {
     <div :class="missing.length ? 'grid divide-y divide-default md:grid-cols-2 md:divide-x md:divide-y-0' : 'contents'">
       <section v-if="missing.length" class="min-w-0 space-y-3 p-6 sm:px-8">
         <div class="space-y-1">
-          <h2 class="text-sm font-medium">
+          <h2 class="text-sm font-medium text-highlighted">
             {{ missing.length === 1 ? '1 secret is missing' : `${missing.length} secrets are missing` }}
           </h2>
           <p class="text-sm text-muted">
@@ -191,7 +191,7 @@ async function deny() {
                 block
                 variant="soft"
                 color="neutral"
-                class="min-w-0 justify-between rounded-none"
+                class="min-w-0 justify-between"
                 trailing-icon="lucide:x"
                 :label="reused(key)"
                 :aria-label="`${key}: ${reused(key)}. Remove`"
@@ -213,7 +213,7 @@ async function deny() {
                   <UButton
                     variant="outline"
                     color="neutral"
-                    class="shrink-0 rounded-none"
+                    class="shrink-0"
                     trailing-icon="lucide:chevron-down"
                     :label="audiences[audienceOf(key)].short"
                     :aria-label="`Who can use ${key}: ${audiences[audienceOf(key)].short}`"
@@ -229,7 +229,7 @@ async function deny() {
                   <UButton
                     variant="outline"
                     color="neutral"
-                    class="shrink-0 rounded-none"
+                    class="shrink-0"
                     trailing-icon="lucide:chevron-down"
                     label="Reuse"
                     :aria-label="`Reuse a value for ${key}`"
@@ -254,14 +254,15 @@ async function deny() {
         </p>
         <div v-else class="space-y-3">
           <div class="space-y-1">
-            <h2 class="text-sm font-medium">
+            <h2 class="text-sm font-medium text-highlighted">
               Which number does your agent show?
             </h2>
             <p class="text-sm text-muted">
               Picking it {{ missing.length && needs?.writable ? 'saves the values you added and ' : '' }}lets the agent read this environment for 24 hours. {{ needs?.production ? 'If a teammate sent you the number, check that it\'s their agent.' : 'If someone else sent you the number, refuse.' }}
             </p>
-            <p v-if="!sameNetwork" class="text-sm text-warning">
-              This request comes from another network. That's normal for an agent in the cloud, but not for one on this computer.
+            <p v-if="!sameNetwork" class="mt-3 flex gap-2 rounded-md bg-muted px-3 py-2.5 text-sm text-toned ring ring-inset ring-default">
+              <UIcon name="lucide:triangle-alert" class="mt-0.5 size-4 shrink-0 text-warning" />
+              <span>This request comes from another network. That's normal for an agent in the cloud, but not for one on this computer.</span>
             </p>
           </div>
           <div class="grid grid-cols-3 gap-3">
@@ -272,7 +273,7 @@ async function deny() {
               size="xl"
               variant="outline"
               color="neutral"
-              class="rounded-none text-lg tabular-nums"
+              class="h-12 text-lg tabular-nums"
               :label="String(number)"
               :loading="pending === number"
               :disabled="pending !== undefined"
@@ -291,10 +292,9 @@ async function deny() {
         </div>
         <UButton
           block
-          size="lg"
           variant="ghost"
           color="neutral"
-          class="rounded-none"
+          class="text-muted"
           label="Refuse"
           :loading="pending === 'deny'"
           :disabled="pending !== undefined"

@@ -1,9 +1,11 @@
-import type { Environment } from '@types'
+import { type Environment, type Team, TeamRole } from '@types'
 
 export function useEnvironmentsService() {
   const route = useRoute()
   const environments = useEnvironments()
-  const team = useTeam()
+  const { user } = useAuth()
+  /** The names an admin still has to mark as production or not. */
+  const unreviewed = useState<string[]>('unreviewed-environments', () => [])
   const loading = ref(false)
   const createLoading = ref(false)
   const updateLoading = ref(false)
@@ -20,15 +22,15 @@ export function useEnvironmentsService() {
     loading.value = false
   }
 
+  async function fetchUnreviewed({ slug, members }: Team) {
+    // The team role itself: `useTeamRole()` treats platform admins as owners, but the route doesn't.
+    const role = members.find(({ userId }) => userId === user.value?.id)?.role
+    unreviewed.value = hasAccess(role, TeamRole.ADMIN)
+      ? await $fetch<string[]>(`/api/teams/${slug}/production-review`).catch(() => [])
+      : []
+  }
+
   async function createEnvironment(name: string, isProduction: boolean) {
-    if (!name) {
-      toast.error('Environment name is required')
-      return
-    }
-    if (environments.value?.find(env => env.name === name)) {
-      toast.error('Environment name already exists')
-      return
-    }
     createLoading.value = true
     try {
       await $fetch(`/api/teams/${teamSlug}/environments`, {
@@ -38,10 +40,9 @@ export function useEnvironmentsService() {
           isProduction
         },
       })
-    } catch (error) {
-      toast.error('Failed to create environment')
+    } finally {
+      createLoading.value = false
     }
-    createLoading.value = false
   }
 
   async function updateEnvironment(environment: Environment) {
@@ -58,10 +59,9 @@ export function useEnvironmentsService() {
           isProduction: environment.isProduction
         },
       })
-    } catch (error) {
-      toast.error('Failed to update environment')
+    } finally {
+      updateLoading.value = false
     }
-    updateLoading.value = false
   }
 
   async function deleteEnvironment(environment: Environment) {
@@ -78,11 +78,13 @@ export function useEnvironmentsService() {
 
   return {
     environments,
+    unreviewed,
     loading,
     createLoading,
     updateLoading,
     deleteLoading,
     fetchEnvironments,
+    fetchUnreviewed,
     createEnvironment,
     updateEnvironment,
     deleteEnvironment,

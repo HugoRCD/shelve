@@ -41,8 +41,6 @@ function deleteCurrentTeam() {
   })
 }
 
-const open = ref(false)
-
 useSeoMeta({
   title: 'Settings',
 })
@@ -53,59 +51,41 @@ definePageMeta({
 </script>
 
 <template>
-  <div v-if="team">
-    <form class="flex flex-col" @submit.prevent="updateCurrentTeam">
-      <div class="flex flex-col gap-4">
-        <div class="max-w-sm space-y-4">
-          <UFormField label="Name">
-            <UInput v-model="team.name" :disabled="!canUpdate" class="w-full" />
-          </UFormField>
-          <UFormField label="Slug" help="This is the unique identifier for your team (used by the CLI)" :ui="{ help: 'text-xs' }">
-            <UFieldGroup class="w-full">
-              <UButton
-                color="neutral"
-                variant="subtle"
-                label="shelve.cloud/"
-              />
-              <UInput v-model="newSlug" class="w-full" :disabled="!canUpdate" />
-              <UTooltip text="Copy to clipboard">
-                <UButton color="neutral" variant="subtle" icon="lucide:clipboard" @click="copyToClipboard(team.slug)" />
-              </UTooltip>
-            </UFieldGroup>
-          </UFormField>
-        </div>
-        <UFormField label="Logo">
-          <UInput v-model="team.logo" :disabled="!canUpdate" class="w-full" />
+  <div v-if="team" class="flex flex-col">
+    <form @submit.prevent="updateCurrentTeam">
+      <SettingsCard title="General" description="How this team appears in Shelve, and how the CLI finds it.">
+        <UFormField label="Name">
+          <UInput v-model="team.name" :disabled="!canUpdate" class="w-full" />
         </UFormField>
-      </div>
-      <div class="mt-6 flex items-center justify-between gap-2">
-        <UButton v-if="canUpdate" type="submit" :loading="updateLoading">
-          Save
-        </UButton>
-        <UButton v-if="canDelete" color="error" variant="solid" @click="open = !open">
-          Delete Team
-        </UButton>
-      </div>
-    </form>
-    <div v-if="canDelete" class="mt-6">
-      <UCollapsible v-model:open="open">
-        <template #content>
-          <UAlert
-            title="Delete Team"
-            description="Here you can delete your team. This action is irreversible."
-            color="error"
-            variant="soft"
-            :actions="[
-              {
-                label: 'Delete',
-                color: 'error',
-                variant: 'soft',
-                onClick: deleteCurrentTeam,
-              },
-            ]"
-          />
+        <UFormField label="Slug" help="The CLI uses it to find your team.">
+          <UFieldGroup class="w-full">
+            <UBadge color="neutral" variant="outline" label="shelve.cloud/" class="px-2.5 text-sm font-normal text-muted" />
+            <UInput v-model="newSlug" class="w-full" :disabled="!canUpdate" />
+            <UButton color="neutral" variant="outline" icon="lucide:copy" aria-label="Copy the slug" @click="copyToClipboard(team.slug)" />
+          </UFieldGroup>
+        </UFormField>
+        <UFormField label="Logo" help="The address of an image.">
+          <div class="flex items-center gap-2">
+            <UAvatar :src="team.logo" :alt="team.name" class="rounded-md ring ring-default" />
+            <UInput v-model="team.logo" :disabled="!canUpdate" class="w-full" />
+          </div>
+        </UFormField>
+        <template v-if="canUpdate" #footer>
+          <UButton type="submit" size="sm" :loading="updateLoading" label="Save" />
         </template>
-      </UCollapsible>
-    </div>
+      </SettingsCard>
+    </form>
+
+    <SettingsCard v-if="canDelete" title="Delete team" description="Removes its projects, environments and secrets for everyone. This can't be undone.">
+      <UButton
+        color="error"
+        variant="subtle"
+        size="sm"
+        icon="lucide:trash-2"
+        label="Delete team"
+        class="self-start md:self-end"
+        @click="deleteCurrentTeam"
+      />
+    </SettingsCard>
   </div>
 </template>

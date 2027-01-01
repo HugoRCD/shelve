@@ -97,8 +97,8 @@ const items = [
   [
     {
       label: 'Delete project',
-      icon: 'lucide:trash',
-      color: 'error',
+      icon: 'lucide:trash-2',
+      color: 'error' as const,
       disabled: teamRole.value !== TeamRole.OWNER,
       onSelect: () => showDelete.value = !showDelete.value
     }
@@ -128,13 +128,18 @@ const projectManager = [
   }
 ]
 
-function getProjectManager(manager: string) {
+function getProjectManager(manager?: string) {
   if (!manager) return
   return projectManager.find((item) => manager.includes(item.value)) || {
-    label: 'project manager',
+    label: 'Project manager',
     icon: 'lucide:folder',
   }
 }
+const links = computed(() => [
+  { label: getProjectManager(project.value?.projectManager)?.label ?? '', icon: getProjectManager(project.value?.projectManager)?.icon, to: project.value?.projectManager },
+  { label: 'Repository', icon: 'simple-icons:github', to: project.value?.repository },
+  { label: 'Homepage', icon: 'lucide:globe', to: project.value?.homepage },
+].filter(({ to }) => to))
 </script>
 
 <template>
@@ -146,35 +151,21 @@ function getProjectManager(manager: string) {
         :image="project.logo"
         :actions="items"
       >
-        <div v-if="project.projectManager || project.repository || project.homepage" class="flex flex-wrap gap-3 sm:flex-row sm:items-center">
-          <NuxtLink v-if="project.projectManager" target="_blank" :to="project.projectManager">
-            <UButton
-              variant="soft"
-              size="sm"
-              :icon="getProjectManager(project.projectManager)?.icon"
-              :label="`Open ${getProjectManager(project.projectManager)?.label}`"
-              class="rounded-none"
-            />
-          </NuxtLink>
-          <NuxtLink v-if="project.repository" target="_blank" :to="project.repository">
-            <UButton
-              variant="soft"
-              size="sm"
-              icon="simple-icons:github"
-              label="Open repository"
-              class="rounded-none"
-            />
-          </NuxtLink>
-          <NuxtLink v-if="project.homepage" target="_blank" :to="project.homepage">
-            <UButton
-              variant="soft"
-              size="sm"
-              icon="nucleo:house"
-              label="Open homepage"
-              class="rounded-none"
-            />
-          </NuxtLink>
-        </div>
+        <template #tabs>
+          <slot />
+        </template>
+        <template #actions>
+          <UButton
+            v-for="{ label, icon, to } in links"
+            :key="label"
+            :label
+            :icon
+            :to
+            target="_blank"
+            variant="outline"
+            size="sm"
+          />
+        </template>
 
         <UModal v-model:open="showEdit" title="Edit project" description="Update your project settings">
           <template #body>
@@ -204,10 +195,10 @@ function getProjectManager(manager: string) {
         </UModal>
       </PageSection>
     </div>
-    <div v-else class="flex items-start justify-between gap-4">
+    <div v-else class="flex items-start justify-between gap-4 py-9">
       <div class="flex w-full items-start gap-4">
         <div>
-          <USkeleton class="size-14 rounded-full" />
+          <USkeleton class="size-10 rounded-lg" />
         </div>
         <div class="w-full space-y-2">
           <USkeleton class="h-4 w-[55%]" />
@@ -241,17 +232,3 @@ function getProjectManager(manager: string) {
     </UModal>
   </div>
 </template>
-
-<style scoped>
-.logo {
-  view-transition-name: project-logo;
-}
-
-h3 {
-  view-transition-name: project-name;
-}
-
-p {
-  view-transition-name: project-description;
-}
-</style>

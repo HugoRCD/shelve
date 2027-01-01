@@ -54,7 +54,14 @@ async function trust() {
     title="Trust an agent"
     description="Every agent with this identity can read the secrets you pick, without an API key."
   >
-    <CustomButton size="sm" label="Trust an agent" />
+    <UButton
+      variant="subtle"
+      color="neutral"
+      size="sm"
+      icon="lucide:plus"
+      class="shrink-0"
+      label="Trust an agent"
+    />
 
     <template #body>
       <div class="flex flex-col gap-4">

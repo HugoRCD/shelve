@@ -14,6 +14,13 @@ export default defineNuxtConfig({
 
   ssr: false,
 
+  experimental: {
+    // The browser neither paints nor takes clicks until the next page has its data.
+    viewTransition: false,
+    // `useListFetch` shows a tab's last rows while they refresh, instead of an empty table.
+    purgeCachedData: false,
+  },
+
   routeRules: {
     // No page of the app may be shown inside another site's frame, and browsers must not guess a response's type.
     '/**': { headers: { 'Content-Security-Policy': 'frame-ancestors \'none\'', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff' } },
@@ -36,11 +43,16 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/index.css'],
 
-  icon: {
-    customCollections: [
-      { prefix: 'custom', dir: './app/assets/icons' },
-      { prefix: 'nucleo', dir: './app/assets/icons/nucleo' },
+  fonts: {
+    // The variable files. By default only 400 to 700 are served, as fixed weights.
+    families: [
+      { name: 'Geist', weights: ['100 900'] },
+      { name: 'Geist Mono', weights: ['100 900'] },
     ],
+  },
+
+  icon: {
+    customCollections: [{ prefix: 'custom', dir: './app/assets/icons' }],
   },
 
   runtimeConfig: {

@@ -22,7 +22,7 @@ const columns = computed<TableColumn<TeamApiKey>[]>(() => [
   ...canRevoke.value ? [{ accessorKey: 'actions', header: '' }] : [],
 ])
 
-const apiKeys = ref<TeamApiKey[]>([])
+const apiKeys = useState<TeamApiKey[]>(`api-keys-${teamSlug}`, () => [])
 const search = ref('')
 const loading = ref(false)
 
@@ -77,25 +77,16 @@ useSeoMeta({ title: 'API keys' })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <p class="text-sm text-muted">
-        Every unexpired API key a member holds that reaches this team. Scopes only show this team's projects and environments.
-      </p>
+  <div class="flex flex-col">
+    <Teleport defer to="#page-actions">
       <UInput v-model="search" size="sm" placeholder="Search API keys" icon="lucide:search" />
-    </div>
+    </Teleport>
 
     <UTable
       :columns
       :data="filteredApiKeys"
       :loading
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
+      :empty="loading ? ' ' : 'No API keys.'"
     >
       <template #user-cell="{ row }">
         <span class="flex items-center gap-2">
@@ -110,22 +101,24 @@ useSeoMeta({ title: 'API keys' })
         <ApiKeyScopes :api-key="row.original" />
       </template>
       <template #lastRequest-cell="{ row }">
-        <DatePopover v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
-        <span v-else class="text-sm text-muted">never</span>
+        <RelativeTime v-if="row.original.lastRequest" :date="row.original.lastRequest" label="Last used" />
+        <span v-else class="text-muted">Never</span>
       </template>
       <template #expiresAt-cell="{ row }">
-        <DatePopover v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
-        <span v-else class="text-sm text-muted">never</span>
+        <RelativeTime v-if="row.original.expiresAt" :date="row.original.expiresAt" label="Expires" />
+        <span v-else class="text-muted">Never</span>
       </template>
       <template #actions-cell="{ row }">
-        <UButton
-          size="sm"
-          color="error"
-          variant="ghost"
-          icon="lucide:ban"
-          label="Revoke"
-          @click="revoke(row.original)"
-        />
+        <div class="flex justify-end">
+          <UButton
+            size="sm"
+            variant="ghost"
+            class="text-muted hover:text-error"
+            icon="lucide:ban"
+            label="Revoke"
+            @click="revoke(row.original)"
+          />
+        </div>
       </template>
     </UTable>
   </div>

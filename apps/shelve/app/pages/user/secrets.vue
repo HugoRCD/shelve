@@ -10,7 +10,7 @@ const columns: TableColumn<PersonalSecret>[] = [
   { accessorKey: 'actions', header: '' },
 ]
 
-const { data: secrets, status, refresh } = useFetch<PersonalSecret[]>('/api/user/secrets', { default: () => [] })
+const { data: secrets, status, refresh } = useListFetch<PersonalSecret>('/api/user/secrets')
 
 const overlay = useOverlay()
 const form = overlay.create(SecretPersonalForm)
@@ -39,22 +39,19 @@ useSeoMeta({ title: 'My secrets' })
 </script>
 
 <template>
-  <PageSection title="My secrets" description="Only you use them, in every project outside production">
+  <PageSection title="Account" description="Your own secrets, in every project outside production.">
+    <template #tabs>
+      <NavigationTabs where="user" />
+    </template>
+
     <UTable
       :columns
       :data="secrets"
       :loading="status === 'pending'"
-      empty="No secrets of your own yet."
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0 w-full min-w-2xl',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
+      :empty="status === 'pending' ? ' ' : 'No secrets of your own yet.'"
     >
       <template #key-cell="{ row }">
-        <p class="truncate font-mono text-xs text-highlighted" :title="row.original.key">
+        <p class="truncate font-mono text-sm font-normal text-highlighted" :title="row.original.key">
           {{ row.original.key }}
         </p>
       </template>
@@ -62,7 +59,7 @@ useSeoMeta({ title: 'My secrets' })
         {{ row.original.inOwnAgents ? 'My machine and my Amp threads' : 'My machine' }}
       </template>
       <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Changed" />
+        <RelativeTime :date="row.original.updatedAt" label="Changed" />
       </template>
       <template #actions-cell="{ row }">
         <div class="flex justify-end gap-1">
@@ -70,14 +67,15 @@ useSeoMeta({ title: 'My secrets' })
             size="sm"
             color="neutral"
             variant="ghost"
+            icon="lucide:pen-line"
             label="Edit"
             :aria-label="`Edit ${row.original.key}`"
             @click="edit(row.original)"
           />
           <UButton
             size="sm"
-            color="error"
             variant="ghost"
+            class="text-muted hover:text-error"
             icon="lucide:trash-2"
             :aria-label="`Delete ${row.original.key}`"
             @click="remove(row.original)"
@@ -86,8 +84,15 @@ useSeoMeta({ title: 'My secrets' })
       </template>
     </UTable>
 
-    <template #trailing>
-      <CustomButton size="sm" label="Add a secret" @click="edit()" />
+    <template #actions>
+      <UButton
+        variant="subtle"
+        color="neutral"
+        size="sm"
+        icon="lucide:plus"
+        label="Add a secret"
+        @click="edit()"
+      />
     </template>
   </PageSection>
 </template>

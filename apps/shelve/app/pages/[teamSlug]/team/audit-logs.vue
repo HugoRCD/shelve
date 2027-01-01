@@ -30,11 +30,7 @@ useSeoMeta({ title: 'Audit logs' })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <p class="text-sm text-muted">
-      Every sensitive action across this team — token rotation, secret reads/writes, environment changes.
-    </p>
-
+  <div class="flex flex-col gap-4 pt-4">
     <AuditLogFilters v-model="filters" />
 
     <AuditLogFeed
@@ -44,14 +40,14 @@ useSeoMeta({ title: 'Audit logs' })
       @select="openDetail"
     />
 
-    <div class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
+    <div v-if="logs.length" class="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
       <p class="text-xs text-muted">
         Showing {{ logs.length }} of {{ total }} event{{ total === 1 ? '' : 's' }}
       </p>
       <UButton
         v-if="hasMore"
         size="sm"
-        variant="subtle"
+        variant="outline"
         :loading="loadingMore"
         @click="fetchLogs(false)"
       >

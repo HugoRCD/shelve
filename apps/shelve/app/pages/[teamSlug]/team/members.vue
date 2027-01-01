@@ -11,7 +11,7 @@ const { updateMember, removeMember, fetchPendingInvitations, cancelInvitation } 
 const currentTeam = useTeam()
 const teamRole = useTeamRole()
 
-const pendingInvitations = ref<TeamInvitation[]>([])
+const pendingInvitations = useState<TeamInvitation[]>(`invitations-${currentTeam.value.slug}`, () => [])
 const loadingInvitations = ref(false)
 const cancellingInvitation = ref<number | null>(null)
 
@@ -75,12 +75,8 @@ const modal = overlay.create(ConfirmModal)
 
 const columns: TableColumn<Member>[] = [
   {
-    accessorKey: 'avatar',
-    header: 'Avatar',
-  },
-  {
     accessorKey: 'username',
-    header: 'Username',
+    header: 'Member',
   },
   {
     accessorKey: 'email',
@@ -98,39 +94,21 @@ const columns: TableColumn<Member>[] = [
       return h(UButton, {
         color: 'neutral',
         variant: 'ghost',
-        label: 'Created At',
+        size: 'xs',
+        label: 'Joined',
         icon: isSorted
           ? isSorted === 'asc'
             ? 'i-lucide-arrow-up-narrow-wide'
             : 'i-lucide-arrow-down-wide-narrow'
           : 'i-lucide-arrow-up-down',
-        class: '-mx-2.5',
-        onClick: () => column.toggleSorting(column.getIsSorted() === 'asc')
-      })
-    },
-  },
-  {
-    accessorKey: 'updatedAt',
-    header: ({ column }) => {
-      const isSorted = column.getIsSorted()
-
-      return h(UButton, {
-        color: 'neutral',
-        variant: 'ghost',
-        label: 'Updated At',
-        icon: isSorted
-          ? isSorted === 'asc'
-            ? 'i-lucide-arrow-up-narrow-wide'
-            : 'i-lucide-arrow-down-wide-narrow'
-          : 'i-lucide-arrow-up-down',
-        class: '-mx-2.5',
+        class: '-mx-2 font-normal text-muted',
         onClick: () => column.toggleSorting(column.getIsSorted() === 'asc')
       })
     },
   },
   {
     accessorKey: 'actions',
-    header: 'Actions',
+    header: '',
   },
 ]
 
@@ -172,7 +150,7 @@ const items = (row: Member) => [
   [
     {
       label: 'Delete',
-      icon: 'heroicons:trash-20-solid',
+      icon: 'lucide:trash-2',
       color: 'error' as const,
       disabled: !canDelete.value,
       onSelect: () => {
@@ -219,62 +197,22 @@ definePageMeta({
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div v-if="canUpdate && pendingInvitations.length > 0" class="space-y-3">
-      <div class="flex items-center gap-2">
-        <h3 class="text-sm font-medium text-highlighted">
-          Pending Invitations
-        </h3>
-        <UBadge :label="String(pendingInvitations.length)" size="xs" variant="subtle" />
-      </div>
-      <div class="grid gap-2">
-        <div
-          v-for="invitation in pendingInvitations"
-          :key="invitation.id"
-          class="flex items-center justify-between p-3 rounded-lg border border-default bg-elevated/50"
-        >
-          <div class="flex items-center gap-3">
-            <UIcon name="heroicons:envelope" class="size-5 text-muted" />
-            <div>
-              <p class="text-sm font-medium text-highlighted">
-                {{ invitation.email }}
-              </p>
-              <p class="text-xs text-muted">
-                Invited as
-                <UBadge
-                  :label="invitation.role.toUpperCase()"
-                  :color="invitation.role === TeamRole.OWNER ? 'primary' : invitation.role === TeamRole.ADMIN ? 'success' : 'neutral'"
-                  variant="subtle"
-                  size="xs"
-                  class="ml-1"
-                />
-                <span v-if="invitation.invitedBy" class="ml-1">
-                  by {{ invitation.invitedBy.username }}
-                </span>
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-muted">
-              Expires {{ new Date(invitation.expiresAt).toLocaleDateString() }}
-            </span>
-            <UButton
-              size="xs"
-              variant="ghost"
-              color="error"
-              icon="heroicons:x-mark"
-              :loading="cancellingInvitation === invitation.id"
-              @click="handleCancelInvitation(invitation)"
-            />
-          </div>
-        </div>
-      </div>
-    </div>
+  <div class="flex flex-col">
+    <Teleport defer to="#page-actions">
+      <UInput
+        v-model="search"
+        size="sm"
+        placeholder="Search members"
+        aria-label="Search members"
+        icon="lucide:search"
+        class="w-48"
+      />
+      <TeamAddMember v-if="members && canUpdate" :members @invitation-sent="handleInvitationSent" />
+    </Teleport>
 
     <UTable
       ref="table"
       v-model:pagination="pagination"
-      v-model:global-filter="search"
       v-model:sorting="sorting"
       :data="members"
       :columns
@@ -282,44 +220,30 @@ definePageMeta({
       :pagination-options="{
         getPaginationRowModel: getPaginationRowModel()
       }"
-      :ui="{
-        base: 'table-fixed border-separate border-spacing-0',
-        thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
-        tbody: '[&>tr]:last:[&>td]:border-b-0',
-        th: 'first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
-        td: 'border-b border-default'
-      }"
     >
-      <template #avatar-cell="{ row }">
-        <UAvatar :src="row.original.user.avatar" :alt="row.original.user.username" size="sm" img-class="object-cover" />
-      </template>
       <template #username-cell="{ row }">
-        <span class="font-semibold">
-          {{ row.original.user.username }}
+        <span class="flex items-center gap-2.5">
+          <UAvatar :src="row.original.user.avatar" :alt="row.original.user.username" size="xs" />
+          <span class="truncate">{{ row.original.user.username }}</span>
         </span>
       </template>
       <template #email-cell="{ row }">
-        <span class="text-muted hover:text-highlighted cursor-pointer" @click="copyToClipboard(row.original.user.email)">
+        <button type="button" class="max-w-full cursor-pointer truncate text-muted transition-colors hover:text-highlighted" @click="copyToClipboard(row.original.user.email)">
           {{ row.original.user.email }}
-        </span>
+        </button>
       </template>
       <template #role-cell="{ row }">
-        <UBadge
-          :label="row.original.role.toUpperCase()"
-          :color="row.original.role === TeamRole.OWNER ? 'primary' : row.original.role === TeamRole.ADMIN ? 'success' : 'neutral'"
-          variant="subtle"
-        />
+        <UBadge :label="capitalize(row.original.role)" variant="subtle" />
       </template>
       <template #createdAt-cell="{ row }">
-        <DatePopover :date="row.original.createdAt" label="Created At" />
-      </template>
-      <template #updatedAt-cell="{ row }">
-        <DatePopover :date="row.original.updatedAt" label="Updated At" />
+        <RelativeTime :date="row.original.createdAt" label="Joined" />
       </template>
       <template #actions-cell="{ row }">
-        <UDropdownMenu v-if="canUpdate && row.original.role !== TeamRole.OWNER" :items="items(row.original)">
-          <UButton variant="ghost" icon="heroicons:ellipsis-horizontal-20-solid" />
-        </UDropdownMenu>
+        <div class="flex justify-end">
+          <UDropdownMenu v-if="canUpdate && row.original.role !== TeamRole.OWNER" :items="items(row.original)" :content="{ align: 'end' }">
+            <UButton variant="ghost" size="sm" icon="lucide:ellipsis" :aria-label="`Actions for ${row.original.user.username}`" />
+          </UDropdownMenu>
+        </div>
       </template>
     </UTable>
 
@@ -332,9 +256,47 @@ definePageMeta({
       />
     </div>
 
-    <Teleport defer to="#action-items">
-      <TeamAddMember v-if="members && canUpdate" :members @invitation-sent="handleInvitationSent" />
-      <UInput v-model="search" size="sm" label="Search" placeholder="Search a user" icon="heroicons:magnifying-glass-20-solid" />
-    </Teleport>
+    <div v-if="canUpdate && pendingInvitations.length > 0" class="mt-8 space-y-3">
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-medium text-highlighted">
+          Pending invitations
+        </h3>
+        <span class="text-sm text-muted tabular-nums">{{ pendingInvitations.length }}</span>
+      </div>
+      <div class="divide-y divide-default panel">
+        <div
+          v-for="invitation in pendingInvitations"
+          :key="invitation.id"
+          class="flex items-center justify-between gap-4 px-(--app-gutter) py-3"
+        >
+          <div class="flex items-center gap-3">
+            <UIcon name="lucide:mail" class="size-4 shrink-0 text-muted" />
+            <div>
+              <p class="text-sm font-medium text-highlighted">
+                {{ invitation.email }}
+              </p>
+              <p class="text-xs text-muted">
+                Invited as {{ invitation.role }}<template v-if="invitation.invitedBy">
+                  by {{ invitation.invitedBy.username }}
+                </template>
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-muted">
+              Expires {{ new Date(invitation.expiresAt).toLocaleDateString() }}
+            </span>
+            <UButton
+              size="xs"
+              variant="ghost"
+              icon="lucide:x"
+              :aria-label="`Cancel the invitation for ${invitation.email}`"
+              :loading="cancellingInvitation === invitation.id"
+              @click="handleCancelInvitation(invitation)"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>

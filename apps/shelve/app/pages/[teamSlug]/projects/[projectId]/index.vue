@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Project } from '@types'
+
 definePageMeta({
   middleware: (to, from) => {
     const projectId = to.params.projectId || from.params.projectId || ''
@@ -16,18 +18,22 @@ const teamSlug = route.params.teamSlug as string
 
 const project = useProject(projectId)
 
+// The team's page has loaded the projects by now.
+project.value ??= useProjects(teamSlug).value?.find(({ id }) => id === +projectId) as Project
 if (!project.value)
   useProjectsService().fetchCurrentProject(+projectId)
 
+onMounted(() => items.forEach(({ value }) => preloadRouteComponents(`/${teamSlug}/projects/${projectId}/${value}`)))
+
 const items = [
   {
-    label: 'Environment Variables',
-    icon: 'lucide:container',
+    label: 'Variables',
+    icon: 'lucide:braces',
     value: 'variables'
   },
   {
-    label: 'Settings', 
-    icon: 'heroicons:cog',
+    label: 'Settings',
+    icon: 'lucide:settings',
     value: 'settings'
   },
 ]
@@ -51,8 +57,16 @@ useSeoMeta({
 
 <template>
   <div class="flex flex-col">
-    <ProjectMainSection />
-    <UTabs v-model="activeTab" :items variant="link" class="w-full mt-4 mb-2" />
+    <ProjectMainSection>
+      <UTabs
+        v-model="activeTab"
+        :items
+        :content="false"
+        variant="link"
+        class="-mb-px"
+        :ui="{ list: 'border-b-0', indicator: 'bottom-0' }"
+      />
+    </ProjectMainSection>
     <NuxtPage />
   </div>
 </template>

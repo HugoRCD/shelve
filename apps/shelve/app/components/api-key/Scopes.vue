@@ -44,7 +44,7 @@ const tooltip = computed(() => {
       v-for="permission in apiKey.scopes.permissions"
       :key="permission"
       size="sm"
-      :color="permission === 'write' ? 'warning' : 'neutral'"
+      color="neutral"
       variant="subtle"
     >
       {{ permission }}
@@ -55,7 +55,7 @@ const tooltip = computed(() => {
           v-for="chip in scopeChips"
           :key="chip.label"
           size="sm"
-          color="info"
+          color="neutral"
           variant="subtle"
           :icon="chip.icon"
         >
@@ -64,7 +64,7 @@ const tooltip = computed(() => {
       </div>
     </UTooltip>
     <UBadge v-else size="sm" color="neutral" variant="outline" class="text-muted">
-      unscoped
+      Everything
     </UBadge>
   </div>
 </template>

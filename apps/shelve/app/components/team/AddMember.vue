@@ -69,26 +69,25 @@ async function sendInvitationHandler(email: string, role: TeamRole) {
 </script>
 
 <template>
-  <UPopover v-if="isOwner" v-model:open="open" arrow>
-    <CustomButton label="Invite member" size="sm" icon="heroicons:user-plus" />
+  <UPopover v-if="isOwner" v-model:open="open" :content="{ align: 'end' }">
+    <UButton variant="subtle" color="neutral" label="Invite member" size="sm" icon="lucide:user-plus" />
     <template #content>
-      <UCard>
-        <form @submit.prevent="sendInvitationHandler(newMember.email, newMember.role)">
-          <div class="flex flex-col gap-2">
-            <UInput v-model="newMember.email" type="email" label="Email" placeholder="member@example.com" required />
-            <div class="flex gap-2">
-              <USelect
-                v-model="newMember.role"
-                label="Role"
-                :items="roles"
-                value-attribute="value"
-                option-attribute="label"
-              />
-              <UButton class="flex-1 justify-center" label="Send invite" :loading icon="heroicons:paper-airplane" type="submit" />
-            </div>
-          </div>
-        </form>
-      </UCard>
+      <form class="flex w-80 flex-col gap-4 p-4" @submit.prevent="sendInvitationHandler(newMember.email, newMember.role)">
+        <UFormField label="Email">
+          <UInput
+            v-model="newMember.email"
+            type="email"
+            placeholder="member@example.com"
+            required
+            autofocus
+            class="w-full"
+          />
+        </UFormField>
+        <UFormField label="Role">
+          <USelect v-model="newMember.role" :items="roles" class="w-full" />
+        </UFormField>
+        <UButton class="self-end" size="sm" label="Send invite" :loading type="submit" />
+      </form>
     </template>
   </UPopover>
 </template>

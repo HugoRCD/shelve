@@ -23,13 +23,8 @@ const memberRole = computed(() => currentTeam.value?.members.find(member => memb
 const items = computed(() => [
   {
     label: 'Members',
-    icon: 'nucleo:users',
+    icon: 'lucide:users',
     value: 'members'
-  },
-  {
-    label: 'Settings',
-    icon: 'nucleo:gear-2',
-    value: 'settings'
   },
   {
     label: 'Secrets',
@@ -38,7 +33,7 @@ const items = computed(() => [
   },
   {
     label: 'API keys',
-    icon: 'nucleo:key',
+    icon: 'lucide:key-round',
     value: 'api-keys',
     adminOnly: true
   },
@@ -50,9 +45,14 @@ const items = computed(() => [
   },
   {
     label: 'Audit logs',
-    icon: 'nucleo:list-checkbox',
+    icon: 'lucide:scroll-text',
     value: 'audit-logs',
     adminOnly: true
+  },
+  {
+    label: 'Settings',
+    icon: 'lucide:settings',
+    value: 'settings'
   },
 ].filter(item => !item.adminOnly || hasAccess(memberRole.value, TeamRole.ADMIN)))
 
@@ -70,19 +70,22 @@ const activeTab = computed({
 const sectionDescription = computed(() => {
   switch (activeTab.value) {
     case 'api-keys':
-      return 'See the API keys that reach this team, and revoke them.'
+      return 'Every unexpired API key that reaches this team. Scopes only show what belongs to it.'
     case 'secrets':
-      return 'Share one value between several projects.'
+      return 'Change a value once, and every project you picked gets it.'
     case 'agents':
-      return 'Let cloud agents read secrets without an API key.'
+      return 'Let Amp, Cursor, Devin, GitHub Actions and Vercel read secrets without an API key. Each sign-in lasts an hour.'
     case 'audit-logs':
-      return 'Review every sensitive action across this team.'
+      return 'Every sensitive action in this team.'
     case 'settings':
-      return 'Manage team settings and preferences.'
+      return 'Its name, address and logo.'
     default:
-      return 'Manage team members and settings'
+      return 'Who can open this team\'s projects, and what they can change.'
   }
 })
+
+// A tab's code is ready before the first click.
+onMounted(() => items.value.forEach(({ value }) => preloadRouteComponents(`/${teamSlug}/team/${value}`)))
 
 useSeoMeta({
   titleTemplate: () => `%s - ${currentTeam.value.name} Team - Shelve`
@@ -93,9 +96,17 @@ useSeoMeta({
   <PageSection
     title="Team"
     :description="sectionDescription"
-    :image="currentTeam?.logo"
   >
-    <UTabs v-model="activeTab" :items variant="link" class="w-full mb-2" />
+    <template #tabs>
+      <UTabs
+        v-model="activeTab"
+        :items
+        :content="false"
+        variant="link"
+        class="-mx-(--app-gutter) -mb-px"
+        :ui="{ list: 'border-b-0 overflow-x-auto no-scrollbar px-(--app-gutter) scroll-px-(--app-gutter)', trigger: 'shrink-0', indicator: 'bottom-0' }"
+      />
+    </template>
     <NuxtPage />
   </PageSection>
 </template> 

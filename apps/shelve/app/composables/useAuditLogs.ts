@@ -8,12 +8,12 @@ export type AuditLogFilters = {
 }
 
 export function useAuditLogs(teamSlug: Ref<string> | ComputedRef<string>) {
-  const logs = ref<AuditLogEntry[]>([])
+  const logs = useState<AuditLogEntry[]>(`audit-logs-${toValue(teamSlug)}`, () => [])
   const loading = ref(false)
   const loadingMore = ref(false)
   const cursor = ref<number | null>(null)
   const hasMore = ref(false)
-  const total = ref(0)
+  const total = useState(`audit-logs-total-${toValue(teamSlug)}`, () => 0)
   let requestId = 0
 
   const filters = reactive<AuditLogFilters>({

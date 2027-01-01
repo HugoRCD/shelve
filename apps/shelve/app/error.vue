@@ -45,76 +45,36 @@ const clearLocalStorage = () => {
 </script>
 
 <template>
-  <div class="flex h-full flex-col items-center justify-center">
-    <div class="relative z-20 text-center">
-      <span class="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 text-[200px] font-bold text-muted/5">
-        {{ error.statusCode }}
-      </span>
-      <div v-if="error.statusCode === 404">
-        <h1 class="font-serif text-4xl font-light italic">
-          Looks like you're lost
-        </h1>
-        <p class="text-sm text-muted">
-          The page you're looking for doesn't exist
-        </p>
+  <div class="relative isolate flex min-h-dvh w-full flex-col overflow-clip">
+    <AuthPage :title="error.statusCode === 404 ? 'Page not found' : 'Something went wrong'">
+      <template #description>
+        {{ error.statusCode === 404 ? 'The link is wrong, or the page has moved.' : 'Refresh the page, or try again later.' }}
+      </template>
+      <div class="flex flex-col gap-3 p-6 sm:p-8">
+        <UButton block size="lg" label="Go home" @click="handleError" />
+        <UButton block size="lg" variant="outline" label="Go back" @click="goBack" />
       </div>
-      <div v-else>
-        <h1 class="font-serif text-4xl font-light italic">
-          An error occurred
-        </h1>
-        <p class="text-sm text-muted">
-          Refresh the page or try again later
-        </p>
-      </div>
-      <div class="mt-8 flex justify-center space-x-4">
-        <UButton variant="soft" @click="handleError">
-          Go home
-        </UButton>
-        <UButton @click="goBack">
-          Go back
-        </UButton>
-      </div>
-
-      <div class="mt-4">
+      <template #footer>
         <UDrawer
-          title="Error Details"
-          description="View the error details"
+          :title="`Error ${error.statusCode}`"
+          description="Clearing what this browser stored can fix an error that keeps coming back."
           direction="right"
-          nested
+          :handle="false"
+          :ui="{ content: 'w-full max-w-md' }"
         >
-          <UButton
-            label="Show Error"
-            variant="soft"
-            trailing-icon="lucide:chevron-right"
-          />
+          <UButton label="Error details" variant="ghost" size="sm" class="mt-6 text-muted" />
           <template #body>
-            <pre class="text-left whitespace-pre-wrap">{{ error }}</pre>
+            <pre class="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap text-default ring ring-default">{{ error }}</pre>
+          </template>
+          <template #footer>
+            <div class="flex flex-wrap gap-2">
+              <UButton variant="outline" size="sm" label="Clear cache" @click="clearCache" />
+              <UButton variant="outline" size="sm" label="Clear cookies" @click="clearCookies" />
+              <UButton variant="outline" size="sm" label="Clear local storage" @click="clearLocalStorage" />
+            </div>
           </template>
         </UDrawer>
-      </div>
-    </div>
-    <div class="absolute bottom-5 right-5 z-10 flex gap-2">
-      <UButton
-        variant="soft"
-        size="sm"
-        @click="clearCache"
-      >
-        Clear Cache
-      </UButton>
-      <UButton
-        variant="soft"
-        size="sm"
-        @click="clearCookies"
-      >
-        Clear Cookies
-      </UButton>
-      <UButton
-        variant="soft"
-        size="sm"
-        @click="clearLocalStorage"
-      >
-        Clear LocalStorage
-      </UButton>
-    </div>
+      </template>
+    </AuthPage>
   </div>
 </template>

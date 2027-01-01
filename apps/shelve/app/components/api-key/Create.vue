@@ -81,7 +81,7 @@ const restrictionSummary = computed(() => {
   if (selectedProjectIds.value.length) parts.push(`${selectedProjectIds.value.length} project(s)`)
   if (selectedEnvironmentIds.value.length) parts.push(`${selectedEnvironmentIds.value.length} environment(s)`)
   if (allowedCidrs.value.length) parts.push(`${allowedCidrs.value.length} CIDR(s)`)
-  return parts.length ? parts.join(' · ') : 'None — the API key can access everything you can'
+  return parts.length ? parts.join(' · ') : 'None: the API key can access everything you can'
 })
 
 const cidrPattern = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\/(?:3[0-2]|[12]?\d))$|^(?:[A-Fa-f0-9:]+)\/(?:12[0-8]|1[01]\d|[1-9]?\d)$/
@@ -233,10 +233,10 @@ function dismissCreated() {
   <UModal
     v-model:open="open"
     title="Create an API key"
-    description="Generate an API key for the CLI or CI, optionally restricted to specific teams, projects, environments, or IP ranges."
+    description="For the CLI, CI or your own scripts."
     :ui="{ content: 'sm:max-w-xl' }"
   >
-    <CustomButton size="sm" label="Create API key" />
+    <UButton variant="subtle" color="neutral" size="sm" icon="lucide:plus" label="Create API key" />
 
     <template #body>
       <div v-if="!createdApiKey" class="flex flex-col gap-5">
@@ -249,20 +249,20 @@ function dismissCreated() {
             <USelect v-model="expiresIn" :items="expiryOptions" class="w-full" />
           </UFormField>
 
-          <UFormField label="Permissions" hint="What this API key can do">
+          <UFormField label="Permissions">
             <UCheckboxGroup v-model="permissions" :items="permissionOptions" orientation="horizontal" />
           </UFormField>
         </div>
 
-        <Separator />
+        <USeparator />
 
         <UCollapsible v-model:open="restrictionsOpen">
           <button
             type="button"
-            class="flex w-full items-center justify-between rounded-md px-1 py-2 text-left hover:bg-elevated/40"
+            class="flex w-full items-center justify-between cursor-pointer rounded-md text-left"
           >
             <div class="flex flex-col">
-              <span class="text-sm font-medium">Restrictions</span>
+              <span class="text-sm font-medium text-highlighted">Restrictions</span>
               <span class="text-xs text-muted">{{ restrictionSummary }}</span>
             </div>
             <UIcon
@@ -276,7 +276,7 @@ function dismissCreated() {
             <div class="flex flex-col gap-3 pt-3">
               <UFormField
                 label="Teams"
-                hint="Empty = all teams you belong to"
+                help="Leave empty for all teams you belong to"
               >
                 <USelectMenu
                   v-model="selectedTeamIds"
@@ -291,7 +291,7 @@ function dismissCreated() {
 
               <UFormField
                 label="Projects"
-                hint="Empty = all projects in the selected teams"
+                help="Leave empty for all projects in the selected teams"
               >
                 <USelectMenu
                   v-model="selectedProjectIds"
@@ -307,7 +307,7 @@ function dismissCreated() {
 
               <UFormField
                 label="Environments"
-                hint="Empty = all environments in the selected teams"
+                help="Leave empty for all environments in the selected teams"
               >
                 <USelectMenu
                   v-model="selectedEnvironmentIds"
@@ -323,7 +323,7 @@ function dismissCreated() {
 
               <UFormField
                 label="IP allowlist"
-                hint="CIDR ranges allowed to use this API key (IPv4 or IPv6). Empty = any IP."
+                help="CIDR ranges allowed to use this API key (IPv4 or IPv6). Leave empty for any IP."
                 :error="cidrDraft && !cidrDraftValid ? 'Invalid CIDR notation' : undefined"
               >
                 <div class="flex gap-2">
@@ -336,7 +336,7 @@ function dismissCreated() {
                   />
                   <UButton
                     icon="lucide:plus"
-                    variant="soft"
+                    variant="outline"
                     :disabled="!cidrDraft || !cidrDraftValid"
                     @click="addCidr"
                   />
@@ -370,7 +370,7 @@ function dismissCreated() {
           color="neutral"
           variant="soft"
           title="Unscoped API key"
-          description="This API key will be able to access every team, project, and environment you have access to. Add restrictions for tighter blast radius."
+          description="This API key will be able to access every team, project, and environment you have access to. Add restrictions to limit it."
         />
       </div>
 
@@ -382,7 +382,7 @@ function dismissCreated() {
           title="Save this API key now"
           description="This is the only time the secret will be shown. Store it in a safe place."
         />
-        <div class="flex items-center gap-2 rounded-md border border-default bg-muted/40 p-3 font-mono text-xs break-all">
+        <div class="flex items-center gap-2 rounded-md border border-default bg-muted p-3 font-mono text-xs break-all">
           {{ createdApiKey.key }}
         </div>
       </div>

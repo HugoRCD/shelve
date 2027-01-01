@@ -2,11 +2,10 @@
 const route = useRoute()
 const teamSlug = computed(() => route.params.teamSlug as string)
 const projects = useProjects(teamSlug.value)
-
-const { loading, fetchProjects } = useProjectsService()
+const team = useTeam()
 
 if (!projects.value)
-  await fetchProjects()
+  await useProjectsService().fetchProjects()
 
 useSeoMeta({
   title: 'Projects'
@@ -14,40 +13,44 @@ useSeoMeta({
 </script>
 
 <template>
-  <PageSection
-    title="Projects"
-    description="All your projects in one place"
-  >
-    <div v-if="!loading">
-      <div v-if="projects.length === 0" class="flex h-64 flex-col items-center justify-center gap-4">
-        <UIcon name="heroicons:folder-open" class="size-10 text-muted" />
-        <h2 class="text-lg font-semibold">
-          No projects found
-        </h2>
-        <p class="text-sm text-muted">
-          You don't have any projects yet. Create one now!
-        </p>
-        <CustomButton
-          size="sm"
-          :to="`/${teamSlug}/projects/create`"
-          label="Create project"
-        />
-      </div>
-      <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <ProjectItem v-for="project in projects" :key="project.id" :project class="-ml-[1px]" />
-      </div>
-    </div>
-    <div v-else class="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <USkeleton v-for="i in 4" :key="i" class="h-32" />
-    </div>
-
+  <PageSection title="Projects" :description="`Everything ${team?.name ?? 'your team'} keeps on the shelf.`">
     <template #actions>
-      <CustomButton
+      <UButton
         size="sm"
+        variant="subtle"
+        color="neutral"
+        icon="lucide:plus"
         :to="`/${teamSlug}/projects/create`"
         label="Create project"
       />
     </template>
+
+    <ul v-if="projects?.length" class="grid gap-4 pt-6 sm:grid-cols-2 lg:grid-cols-3">
+      <li v-for="project in projects" :key="project.id" class="min-w-0">
+        <ProjectItem :project />
+      </li>
+      <!-- The next free place on the shelf. -->
+      <li>
+        <NuxtLink
+          :to="`/${teamSlug}/projects/create`"
+          aria-label="Create project"
+          class="hatch flex h-full min-h-38 items-center justify-center rounded-lg border border-dashed border-accented text-muted outline-inverted/40 transition-colors hover:border-inverted/40 hover:text-highlighted focus-visible:outline-2"
+        >
+          <span class="flex size-10 items-center justify-center rounded-lg bg-default ring ring-default">
+            <UIcon name="lucide:plus" class="size-4.5" />
+          </span>
+        </NuxtLink>
+      </li>
+    </ul>
+    <UEmpty
+      v-else
+      icon="lucide:layout-grid"
+      title="No projects yet"
+      description="A project holds the variables of one app."
+      class="panel hatch-empty rounded-none py-20"
+      variant="naked"
+    />
+
+    <CliInstall />
   </PageSection>
 </template>
-

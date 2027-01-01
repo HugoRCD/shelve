@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { Role } from '@types'
 
 const { loggedIn, user } = useAuth()
 const colorMode = useColorMode()
+
+const links = getNavigation('user').map(({ name, icon, to }) => ({ label: name, icon, to, exact: true }))
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [
@@ -14,36 +17,21 @@ const items = computed<DropdownMenuItem[][]>(() => [
       type: 'label'
     }
   ],
+  links,
+  user.value?.role === Role.ADMIN ? [{ label: 'Administration', icon: 'lucide:shield-check', to: '/admin' }] : [],
   [
     {
-      label: 'Profile',
-      icon: 'nucleo:user',
-      to: '/user/profile'
-    },
-    {
-      label: 'API Keys',
-      icon: 'nucleo:key',
-      to: '/user/api-keys'
-    },
-    {
-      label: 'Settings',
-      icon: 'nucleo:gear-2',
-      to: '/user/settings'
-    }
-  ],
-  [
-    {
-      label: `Turn ${colorMode.value === 'dark' ? 'Light' : 'Dark'} mode`,
+      label: `${colorMode.value === 'dark' ? 'Light' : 'Dark'} mode`,
       icon: colorMode.value === 'dark' ? 'lucide:sun' : 'lucide:moon',
       onSelect: () => {
-        colorMode.value = colorMode.value === 'dark' ? 'light' : 'dark'
+        colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'
       }
     }
   ],
   [
     {
       label: 'Sign out',
-      icon: 'heroicons:arrow-left-on-rectangle',
+      icon: 'lucide:log-out',
       onSelect: async () => await useLogout()
     }
   ]
@@ -54,7 +42,6 @@ const items = computed<DropdownMenuItem[][]>(() => [
   <UDropdownMenu
     v-if="loggedIn"
     :items
-
     :content="{
       align: 'end',
       side: 'bottom',
@@ -63,6 +50,8 @@ const items = computed<DropdownMenuItem[][]>(() => [
       content: 'w-48'
     }"
   >
-    <UAvatar :src="user.avatar" :alt="user.username" size="sm" />
+    <button type="button" class="cursor-pointer rounded-full outline-offset-2 outline-inverted/40 focus-visible:outline-2" aria-label="Account menu">
+      <UAvatar :src="user.avatar" :alt="user.username" size="sm" class="ring ring-default" />
+    </button>
   </UDropdownMenu>
 </template>

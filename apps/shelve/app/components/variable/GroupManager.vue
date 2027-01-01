@@ -7,7 +7,7 @@ const projectId = route.params.projectId as string
 const groups = useVariableGroups(projectId)
 const { loading, fetchGroups, createGroup, updateGroup, deleteGroup } = useVariableGroupsService()
 
-const open = ref(false)
+const open = defineModel<boolean>('open')
 const newGroupName = ref('')
 const newGroupDescription = ref('')
 const editingGroup = ref<VariableGroup | null>(null)
@@ -41,9 +41,7 @@ async function handleDelete(id: number) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Manage Groups" description="Organize your environment variables into groups">
-    <UButton variant="ghost" icon="lucide:folder" label="Groups" @click="open = true" />
-
+  <UModal v-model:open="open" title="Manage groups" description="Organize your environment variables into groups">
     <template #body>
       <div class="flex flex-col gap-4">
         <form class="flex flex-col gap-2" @submit.prevent="handleCreate">
@@ -63,7 +61,7 @@ async function handleDelete(id: number) {
           />
         </form>
 
-        <Separator v-if="groups.length" />
+        <USeparator v-if="groups.length" />
 
         <div v-if="loading && !groups.length" class="flex flex-col gap-2">
           <USkeleton v-for="i in 3" :key="i" class="h-10 w-full" />
@@ -100,7 +98,7 @@ async function handleDelete(id: number) {
               </div>
               <div class="flex gap-1 shrink-0">
                 <UButton variant="ghost" size="xs" icon="lucide:pencil" @click="startEdit(group)" />
-                <UButton variant="ghost" size="xs" icon="lucide:trash-2" color="error" @click="handleDelete(group.id)" />
+                <UButton variant="ghost" size="xs" icon="lucide:trash-2" class="text-muted hover:text-error" @click="handleDelete(group.id)" />
               </div>
             </template>
           </div>
