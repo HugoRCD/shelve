@@ -86,6 +86,7 @@ const betterAuthSchema = z.object({
 const emailSchema = z.object({
   NUXT_PRIVATE_RESEND_API_KEY: z.string().startsWith('re_', { error: 'Resend API key must start with "re_"' }).optional().or(z.literal('')),
   NUXT_PRIVATE_SENDER_EMAIL: z.email({ error: 'Sender email must be a valid email address.' }).optional().or(z.literal('')),
+  NUXT_PRIVATE_SIGNUP_NOTIFICATION_EMAIL: z.email({ error: 'Signup notification email must be a valid email address.' }).optional().or(z.literal('')),
 })
 
 const adminAndSecuritySchema = z.object({
