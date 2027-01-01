@@ -9,11 +9,13 @@ export class EmailService {
 
   private readonly resend: Resend | null
   private readonly SENDER: string
+  private readonly signupNotificationEmail: string
 
   constructor(event?: H3Event) {
     const config = useRuntimeConfig(event)
     this.resend = config.private.resendApiKey ? new Resend(config.private.resendApiKey) : null
     this.SENDER = config.private.senderEmail || 'HugoRCD <contact@hrcd.fr>'
+    this.signupNotificationEmail = config.private.signupNotificationEmail
   }
 
   async sendOtp(email: string, otp: string, redirectUrl: string): Promise<void> {
@@ -57,9 +59,10 @@ export class EmailService {
       }).then(() => {
         console.log('Welcome email sent')
       })
+      if (!this.signupNotificationEmail) return
       await this.resend.emails.send({
         from: this.SENDER,
-        to: ['contact@shelve.cloud'],
+        to: [this.signupNotificationEmail],
         subject: 'New user registered',
         text: `New user registered: ${username} - ${email}`,
       }).then(() => {
