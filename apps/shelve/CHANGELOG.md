@@ -1,5 +1,11 @@
 # @shelve/app
 
+## 3.6.1
+
+### Patch Changes
+
+- [#852](https://github.com/HugoRCD/shelve/pull/852) [`dbeb2ae`](https://github.com/HugoRCD/shelve/commit/dbeb2ae53548c65aa05eb2e753c141bb991fe75c) Thanks [@HugoRCD](https://github.com/HugoRCD)! - Self-hosted instances no longer email the username and email address of each new user to `contact@shelve.cloud`. To get these notifications yourself, set `NUXT_PRIVATE_SIGNUP_NOTIFICATION_EMAIL`. Without it, Shelve sends none.
+
 ## 3.6.0
 
 ### Minor Changes
